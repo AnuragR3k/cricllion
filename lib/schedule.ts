@@ -78,13 +78,13 @@ function hashString(value: string): number {
 }
 
 /**
- * Shuffle the bank and deal it into groups of seven. Each slot takes the
+ * Shuffle some prompts and deal them into groups of `size`. Each slot takes the
  * category with the largest share of its prompts still unserved, and a group
- * draws at most two from any one category, so seven questions stay mixed
+ * draws at most two from any one category, so a group stays mixed
  * instead of stacking one kind of question ("name a cricketer who played for X"
  * four times over). Every prompt is used exactly once per deck.
  */
-function buildDeck(prompts: BuiltPrompt[], seed: number): BuiltPrompt[] {
+function buildDeck(prompts: BuiltPrompt[], seed: number, size: number): BuiltPrompt[] {
   const groups = new Map<string, BuiltPrompt[]>()
   const totals = new Map<string, number>()
   for (const prompt of prompts) {
@@ -116,28 +116,40 @@ function buildDeck(prompts: BuiltPrompt[], seed: number): BuiltPrompt[] {
     }
     deck.push(groups.get(best)!.shift()!)
     used.set(best, (used.get(best) ?? 0) + 1)
-    // Seven prompts to a group: start a fresh tally each boundary.
-    if (deck.length % ROUNDS === 0) used = new Map()
+    // Start a fresh tally at each group boundary.
+    if (deck.length % size === 0) used = new Map()
   }
   return deck
 }
 
+/** How many plain list questions a session may hold. */
+export const CLASSICS_PER_SESSION = 2
+
+/** One mixed-category group of `count`, from a freshly shuffled deck. */
+function pickGroup(prompts: BuiltPrompt[], count: number, rand: () => number): BuiltPrompt[] {
+  const deck = buildDeck(prompts, Math.floor(rand() * 0xffffffff) >>> 0, count)
+  const groups = Math.max(1, Math.floor(deck.length / count))
+  const start = Math.floor(rand() * groups) * count
+  return deck.slice(start, start + count)
+}
+
 /**
- * Draw a fresh set of prompts for a session. The bank is reshuffled with a new
- * random seed and a group of `count` mixed-category prompts is picked, so any
- * session can get any questions and two sessions in a row look different.
+ * Draw a fresh set of prompts for a session: mostly story questions, with two
+ * classics among them, in random order. Any session can get any question, and
+ * two sessions in a row look different.
  */
 export function drawPrompts(
   prompts: BuiltPrompt[],
   count: number = ROUNDS,
   rand: () => number = Math.random,
 ): BuiltPrompt[] {
-  if (prompts.length < count) {
-    throw new Error(`Need at least ${count} prompts, have ${prompts.length}`)
+  const classics = prompts.filter((prompt) => prompt.classic)
+  const stories = prompts.filter((prompt) => !prompt.classic)
+  if (classics.length < CLASSICS_PER_SESSION || stories.length < count - CLASSICS_PER_SESSION) {
+    throw new Error(`Not enough prompts to deal ${count}: ${stories.length} stories, ${classics.length} classics`)
   }
-  const seed = Math.floor(rand() * 0xffffffff) >>> 0
-  const deck = buildDeck(prompts, seed)
-  const groups = Math.max(1, Math.floor(deck.length / count))
-  const start = Math.floor(rand() * groups) * count
-  return deck.slice(start, start + count)
+  return shuffled(
+    [...pickGroup(stories, count - CLASSICS_PER_SESSION, rand), ...pickGroup(classics, CLASSICS_PER_SESSION, rand)],
+    Math.floor(rand() * 0xffffffff) >>> 0,
+  )
 }

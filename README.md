@@ -68,9 +68,9 @@ Day boundary is midnight IST. The prompt bank is deterministically shuffled (mul
 All routes are force-dynamic and return `cache-control: no-store`.
 
 **Content model**
-- Curated prompts: add to `CURATED_PROMPTS` in `content/prompts.ts` (`{ id, text, category, answers: [{ answer, tier, aliases, quip? }] }`). Exactly one `superover` answer per prompt.
-- Generated player prompts: add players to `content/players.ts` (`{ name, country, teams, role, fame, flags?, bat?, style?, aliases?, note? }`) and a spec to `lib/content.ts`. `fame` 5→duck, 4→two, 3→four, 2→six, 1→superover; the lowest-fame player becomes the gem.
-- Run `npm run seed` to (re)seed the DB; `npm test` validates every prompt has exactly one superover.
+- Story questions: add to `STORY_PROMPTS` in `content/stories.ts`. Each answer is `'Answer|alias|alias'`, grouped by tier, with optional quips. Five of every seven questions come from here.
+- Classic list questions live in `content/prompts.ts` and `content/bank-50.json`. Two of every seven come from here. Ids in `RETIRED_PROMPTS` (`lib/content.ts`) are kept but not dealt.
+- Run `npm run seed` to (re)seed the DB; `npm test` checks that every question can score a Six and every alias reaches its answer.
 
 ## Project layout
 
@@ -88,8 +88,9 @@ cricllion/
   components/
     Game.tsx
   content/
-    players.ts      (~300 all-time players)
-    prompts.ts      (12 hand-curated banks)
+    stories.ts      (story questions)
+    prompts.ts      (hand-curated list questions)
+    bank-50.json    (supplied list questions)
   lib/
     tiers.ts        (tier ladder, score bands, constants)
     normalize.ts    (normalisation, edit distance, fuzzy budget, variants)
