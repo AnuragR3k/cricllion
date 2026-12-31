@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { normalizeAnswer, variantsOf } from './normalize'
 import { CURATED_PROMPTS } from '@/content/prompts'
+import { STORY_PROMPTS } from '@/content/stories'
 import type { CuratedPrompt, SeedAnswer } from '@/content/prompts'
 import bank from '@/content/bank-50.json'
 import type { TierId } from './tiers'
@@ -16,6 +17,8 @@ export type BuiltPrompt = {
   id: string
   text: string
   category: string
+  /** A plain list question, dealt sparingly beside the story ones. */
+  classic: boolean
   answers: BuiltAnswer[]
 }
 
@@ -125,11 +128,12 @@ function finaliseAnswers(
   return result
 }
 
-function curatedToBuilt(prompt: CuratedPrompt, warnings: string[]): BuiltPrompt {
+function curatedToBuilt(prompt: CuratedPrompt, warnings: string[], classic: boolean): BuiltPrompt {
   return {
     id: prompt.id,
     text: prompt.text,
     category: prompt.category,
+    classic,
     answers: finaliseAnswers(prompt.id, prompt.answers, warnings, isPersonPrompt(prompt.text)),
   }
 }
@@ -143,6 +147,36 @@ const TIER_BY_NUMBER: Record<number, TierId> = {
   5: 'four',
   6: 'six',
 }
+
+/**
+ * Questions kept in the files but no longer dealt: squad lists and lists of
+ * countries that play like homework. Delete an id here to bring one back.
+ */
+export const RETIRED_PROMPTS = new Set([
+  'test-nations',
+  'odi-teams',
+  'odi-world-cup-winners',
+  't20i-nations',
+  'cricket-equipment',
+  'cricket-terms',
+  'south-africa-test-players',
+  'new-zealand-test-players',
+  'west-indies-test-players',
+  'sri-lanka-test-players',
+  'bangladesh-test-players',
+  'south-africa-captains',
+  'new-zealand-captains',
+  'sri-lanka-captains',
+  'west-indies-captains',
+  'ipl-dc-players',
+  'ipl-pbks-players',
+  'ipl-rr-players',
+  'ipl-srh-players',
+  'ipl-gt-players',
+  'ipl-lsg-players',
+  'bbl-players',
+  'cpl-players',
+])
 
 function jsonPrompts(): CuratedPrompt[] {
   return bank.map((item) => ({
@@ -162,9 +196,12 @@ export function buildPromptBank(): {
   warnings: string[]
 } {
   const warnings: string[] = []
-  const prompts = [...CURATED_PROMPTS, ...jsonPrompts()].map((prompt) =>
-    curatedToBuilt(prompt, warnings),
-  )
+  const prompts = [
+    ...STORY_PROMPTS.map((prompt) => curatedToBuilt(prompt, warnings, false)),
+    ...[...CURATED_PROMPTS, ...jsonPrompts()]
+      .filter((prompt) => !RETIRED_PROMPTS.has(prompt.id))
+      .map((prompt) => curatedToBuilt(prompt, warnings, true)),
+  ]
 
   const version = createHash('sha256')
     .update(JSON.stringify(prompts))

@@ -1,4 +1,7 @@
-import { buildPromptBank } from '../lib/content'
+import { CURATED_PROMPTS } from '../content/prompts'
+import { STORY_PROMPTS } from '../content/stories'
+import suppliedBank from '../content/bank-50.json'
+import { RETIRED_PROMPTS, buildPromptBank } from '../lib/content'
 import { getBank, getDb, matchAnswer } from '../lib/db'
 import { normalizeAnswer } from '../lib/normalize'
 import { drawPrompts } from '../lib/schedule'
@@ -23,7 +26,14 @@ console.log(`prompts: ${prompts.length} · answers: ${totalAnswers} · version: 
 console.log(`warnings: ${warnings.length}`)
 for (const warning of warnings) console.log(`  - ${warning}`)
 
-check('all 55 prompts present', prompts.length === 55, `got ${prompts.length}`)
+const written = [...STORY_PROMPTS, ...CURATED_PROMPTS, ...suppliedBank].map((prompt) => prompt.id)
+check('every prompt but the retired ones is dealt', prompts.length === written.length - RETIRED_PROMPTS.size, `got ${prompts.length}`)
+check('retired ids are real', [...RETIRED_PROMPTS].every((id) => written.includes(id)))
+check('no duplicate answers', warnings.length === 0)
+const sixless = prompts.filter((prompt) => !prompt.answers.some((answer) => answer.tier === 'six'))
+check('every prompt can score a Six', sixless.length === 0, sixless.map((prompt) => prompt.id).join())
+const wordy = prompts.filter((prompt) => prompt.text.length > 80)
+check('prompts fit on a phone', wordy.length === 0, wordy.map((prompt) => prompt.id).join())
 
 const ids = new Set<string>()
 let bankProblems = 0
@@ -82,15 +92,15 @@ check('no bonus short of perfect', perfectBonus(PERFECT_SCORE - 1) === 0 && perf
 check('bands change at 101, 201 and 301', [100, 101, 200, 201, 300, 301].map((n) => bandFor(n).tier).join() === 'duck,slog,slog,four,four,six')
 
 console.log('\n=== 70% autocorrect ===')
-const nations = prompts.find((prompt) => prompt.id === 'test-nations')
-if (!nations) {
-  check('test-nations prompt exists', false)
+const hosts = prompts.find((prompt) => prompt.id === 't20-world-cup-hosts')
+if (!hosts) {
+  check('t20-world-cup-hosts prompt exists', false)
 } else {
-  // "Zimbabw" is 7 of Zimbabwe's 8 letters (87.5%) and should be corrected.
-  const near = await matchAnswer(nations.id, 'Zimbabw')
-  check('near match autocorrects', near?.answer === 'Zimbabwe' && near.matchType === 'fuzzy', JSON.stringify(near))
-  // "zim" is 3 of 8 (37.5%) — below the threshold.
-  const tooFar = await matchAnswer(nations.id, 'zim')
+  // "Banglades" is 9 of Bangladesh's 10 letters (90%) and should be corrected.
+  const near = await matchAnswer(hosts.id, 'Banglades')
+  check('near match autocorrects', near?.answer === 'Bangladesh' && near.matchType === 'fuzzy', JSON.stringify(near))
+  // "ban" is 3 of 10 (30%), below the threshold.
+  const tooFar = await matchAnswer(hosts.id, 'ban')
   check('below 70% is rejected', tooFar === null, JSON.stringify(tooFar))
 }
 
@@ -107,9 +117,46 @@ if (playersPrompt) {
   check('player typo forgiven', kohli?.answer === 'Virat Kohli', JSON.stringify(kohli))
 }
 
+console.log('\n=== story questions ===')
+for (const [id, typed, expected] of [
+  ['brothers', 'waugh', 'Steve Waugh'],
+  ['brothers', 'mark waugh', 'Mark Waugh'],
+  ['xi-2011-final', 'bhajji', 'Harbhajan Singh'],
+  ['xi-1983-final', 'kapil', 'Kapil Dev'],
+  ['surname-jobs', 'smith', 'Steve Smith'],
+  ['gully-rules', 'one tip one hand', 'One tip one hand'],
+  ['fielder-shouts', "How's that", 'Howzat'],
+  ['cricket-films', 'dhoni', 'MS Dhoni: The Untold Story'],
+  ['cricket-films', 'mr & mrs mahi', 'Mr & Mrs Mahi'],
+  ['grounds-named-after-people', 'lords', "Lord's"],
+  ['grounds-named-after-people', 'motera', 'Narendra Modi Stadium'],
+  ['orange-cap', 'sooryavanshi', 'Vaibhav Suryavanshi'],
+  ['play-stopped', 'bees', 'Bees'],
+  ['lost-ipl-teams', 'kochi', 'Kochi Tuskers Kerala'],
+  ['shastri-lines', 'like a tracer bullet', 'Tracer bullet'],
+  ['trophies', 'bgt', 'Border-Gavaskar Trophy'],
+] as const) {
+  const hit = await matchAnswer(id, typed)
+  check(`${id}: "${typed}"`, hit?.answer === expected, JSON.stringify(hit))
+}
+// Every alias must lead back to the answer it was written for.
+let stolen = 0
+for (const prompt of STORY_PROMPTS) {
+  for (const answer of prompt.answers) {
+    for (const alias of [answer.answer, ...(answer.aliases ?? [])]) {
+      const hit = await matchAnswer(prompt.id, alias)
+      if (hit?.answer !== answer.answer) {
+        stolen++
+        console.log(`  ${prompt.id}: "${alias}" gives ${hit?.answer ?? 'nothing'}, not ${answer.answer}`)
+      }
+    }
+  }
+}
+check('story aliases reach their answers', stolen === 0)
+
 console.log('\n=== session draw ===')
 const draws: string[][] = []
-for (let attempt = 0; attempt < 5; attempt++) {
+for (let attempt = 0; attempt < 40; attempt++) {
   const drawn = drawPrompts(await getBank(), 7)
   const texts = drawn.map((prompt) => prompt.text)
   draws.push(texts)
@@ -119,6 +166,8 @@ for (let attempt = 0; attempt < 5; attempt++) {
   console.log(`  draw ${attempt + 1}: ${texts.join(' | ')}`)
   check(`draw ${attempt + 1} has 7 prompts`, drawn.length === 7)
   check(`draw ${attempt + 1} has no repeats`, new Set(texts).size === 7)
+  const classics = drawn.filter((prompt) => prompt.classic).length
+  check(`draw ${attempt + 1} has two classics`, classics === 2, `got ${classics}`)
   check(`draw ${attempt + 1} spreads categories (max 2)`, most <= 2, `most ${most}`)
 }
 check(

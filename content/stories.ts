@@ -1,0 +1,412 @@
+import type { CuratedPrompt, SeedAnswer } from './prompts'
+import type { TierId } from '@/lib/tiers'
+
+/**
+ * Questions with a story in them. Each answer is written 'Answer|alias|alias',
+ * and `quips` holds the line shown when that answer is given.
+ */
+type Ladder = Record<Exclude<TierId, 'duck'>, string[]>
+
+function story(id: string, category: string, text: string, ladder: Ladder, quips: Record<string, string> = {}): CuratedPrompt {
+  const answers: SeedAnswer[] = Object.entries(ladder).flatMap(([tier, entries]) =>
+    entries.map((entry) => {
+      const [answer, ...aliases] = entry.split('|')
+      return { answer, tier: tier as TierId, aliases, quip: quips[answer] }
+    }),
+  )
+  return { id, category, text, answers }
+}
+
+export const STORY_PROMPTS: CuratedPrompt[] = [
+  /* ------------------------------------------------- who was out there? */
+  story('xi-2011-final', 'famous-xis', "Name a player in India's XI for the 2011 World Cup final", {
+    single: ['MS Dhoni', 'Sachin Tendulkar', 'Gautam Gambhir'],
+    legbye: ['Virat Kohli', 'Yuvraj Singh', 'Virender Sehwag'],
+    slog: ['Zaheer Khan'],
+    two: ['Suresh Raina', 'Harbhajan Singh|bhajji'],
+    four: ['Munaf Patel'],
+    six: ['Sreesanth|s sreesanth'],
+  }, { Sreesanth: 'In for the injured Nehra. Almost everyone forgets.' }),
+  story('xi-2007-t20-final', 'famous-xis', "Name a player in India's XI for the 2007 T20 World Cup final", {
+    single: ['MS Dhoni', 'Yuvraj Singh', 'Gautam Gambhir'],
+    legbye: ['Joginder Sharma', 'Rohit Sharma'],
+    slog: ['Sreesanth|s sreesanth', 'Irfan Pathan'],
+    two: ['Harbhajan Singh|bhajji', 'RP Singh|rudra pratap singh'],
+    four: ['Robin Uthappa'],
+    six: ['Yusuf Pathan'],
+  }, { 'Yusuf Pathan': 'He made his India debut in the final, and hit a six.', 'Joginder Sharma': 'One over. One job. One scoop.' }),
+  story('xi-1983-final', 'famous-xis', "Name a player in India's XI for the 1983 World Cup final", {
+    single: ['Kapil Dev', 'Sunil Gavaskar'],
+    legbye: ['Mohinder Amarnath|jimmy amarnath', 'Krishnamachari Srikkanth|srikanth|kris srikkanth'],
+    slog: ['Roger Binny', 'Madan Lal'],
+    two: ['Syed Kirmani', 'Kirti Azad'],
+    four: ['Sandeep Patil', 'Yashpal Sharma'],
+    six: ['Balwinder Sandhu|balwinder singh sandhu'],
+  }, { 'Balwinder Sandhu': 'Greenidge left it. It hit off stump.' }),
+  story('xi-2024-t20-final', 'famous-xis', "Name a player in India's XI for the 2024 T20 World Cup final", {
+    single: ['Rohit Sharma', 'Virat Kohli', 'Jasprit Bumrah'],
+    legbye: ['Suryakumar Yadav|sky|surya', 'Hardik Pandya'],
+    slog: ['Rishabh Pant', 'Axar Patel'],
+    two: ['Arshdeep Singh', 'Ravindra Jadeja'],
+    four: ['Kuldeep Yadav'],
+    six: ['Shivam Dube'],
+  }, { 'Suryakumar Yadav': 'That catch. That rope.' }),
+  story('xi-2026-t20-final', 'famous-xis', "Name a player in India's XI for the 2026 T20 World Cup final", {
+    single: ['Jasprit Bumrah', 'Suryakumar Yadav|sky|surya', 'Sanju Samson'],
+    legbye: ['Abhishek Sharma', 'Hardik Pandya'],
+    slog: ['Ishan Kishan', 'Tilak Varma|tilak verma'],
+    two: ['Axar Patel', 'Arshdeep Singh'],
+    four: ['Varun Chakravarthy|varun chakaravarthy'],
+    six: ['Shivam Dube'],
+  }),
+  story('xi-2025-womens-final', 'famous-xis', "Name a player in India's XI for the 2025 Women's World Cup final", {
+    single: ['Harmanpreet Kaur', 'Smriti Mandhana'],
+    legbye: ['Jemimah Rodrigues', 'Shafali Verma'],
+    slog: ['Deepti Sharma', 'Richa Ghosh'],
+    two: ['Renuka Singh|renuka singh thakur|renuka thakur'],
+    four: ['Shree Charani|sree charani|n shree charani', 'Amanjot Kaur'],
+    six: ['Kranti Gaud|kranti goud', 'Radha Yadav'],
+  }, { 'Shafali Verma': 'Called up late, then 87 in the final.', 'Amanjot Kaur': 'Three grabs at the catch that turned the final.' }),
+
+  /* ---------------------------------------------------- epic matches */
+  story('gabba-2021', 'epics', "Name a player in India's XI that broke the Gabba in 2021", {
+    single: ['Rishabh Pant', 'Shubman Gill'],
+    legbye: ['Cheteshwar Pujara', 'Mohammed Siraj'],
+    slog: ['Ajinkya Rahane', 'Rohit Sharma'],
+    two: ['Washington Sundar', 'Shardul Thakur'],
+    four: ['T Natarajan|natarajan|thangarasu natarajan'],
+    six: ['Navdeep Saini', 'Mayank Agarwal'],
+  }, { 'Cheteshwar Pujara': 'Hit all over the body. Still there.', 'Navdeep Saini': 'Injured, and at the other end when Pant hit the winner.' }),
+  story('kolkata-2001', 'epics', "Name a player in India's XI for the Eden Gardens miracle of 2001", {
+    single: ['VVS Laxman|laxman', 'Rahul Dravid', 'Harbhajan Singh|bhajji'],
+    legbye: ['Sachin Tendulkar', 'Sourav Ganguly'],
+    slog: ['Zaheer Khan'],
+    two: ['Nayan Mongia', 'Venkatesh Prasad'],
+    four: ['Shiv Sunder Das|ss das|das'],
+    six: ['Venkatapathy Raju', 'Sadagoppan Ramesh|s ramesh'],
+  }),
+  story('ashes-2005', 'epics', 'Name a player who played for England in the 2005 Ashes', {
+    single: ['Andrew Flintoff|freddie flintoff', 'Kevin Pietersen|kp'],
+    legbye: ['Michael Vaughan', 'Andrew Strauss'],
+    slog: ['Steve Harmison', 'Marcus Trescothick', 'Matthew Hoggard'],
+    two: ['Ashley Giles', 'Simon Jones'],
+    four: ['Ian Bell', 'Geraint Jones'],
+    six: ['Paul Collingwood'],
+  }, { 'Paul Collingwood': 'One Test, 17 runs, one MBE.' }),
+  story('super-over-2019', 'epics', 'Name a player who batted or bowled in the 2019 World Cup final Super Over', {
+    single: ['Ben Stokes', 'Jofra Archer'],
+    legbye: ['Jos Buttler'],
+    slog: ['Martin Guptill'],
+    two: ['Trent Boult'],
+    four: [],
+    six: ['Jimmy Neesham|james neesham'],
+  }, { 'Jimmy Neesham': 'He hit the six that nearly won it.', 'Martin Guptill': 'Inches short.' }),
+  story('odi-final-hundreds', 'epics', "Name a batter who made a hundred in a men's ODI World Cup final", {
+    single: ['Travis Head', 'Ricky Ponting'],
+    legbye: ['Adam Gilchrist'],
+    slog: ['Mahela Jayawardene'],
+    two: ['Viv Richards|vivian richards'],
+    four: ['Aravinda de Silva|de silva'],
+    six: ['Clive Lloyd'],
+  }, { 'Adam Gilchrist': 'With a squash ball in his glove.', 'Clive Lloyd': 'The very first final, 1975.', 'Travis Head': 'Sorry to bring it up.' }),
+  story('odi-world-cup-best-player', 'epics', "Name a Player of the Tournament at a men's ODI World Cup", {
+    single: ['Virat Kohli', 'Yuvraj Singh', 'Sachin Tendulkar'],
+    legbye: ['Kane Williamson'],
+    slog: ['Mitchell Starc'],
+    two: ['Glenn McGrath'],
+    four: ['Lance Klusener', 'Sanath Jayasuriya'],
+    six: ['Martin Crowe'],
+  }),
+  story('aus-2023-final', 'epics', "Name a player in Australia's XI for the 2023 World Cup final", {
+    single: ['Travis Head', 'Pat Cummins'],
+    legbye: ['Mitchell Starc', 'Glenn Maxwell', 'David Warner'],
+    slog: ['Marnus Labuschagne', 'Steve Smith|steven smith'],
+    two: ['Adam Zampa', 'Mitchell Marsh'],
+    four: ['Josh Hazlewood'],
+    six: ['Josh Inglis'],
+  }, { 'Pat Cummins': 'He said he wanted to hear the crowd go quiet.' }),
+
+  /* ----------------------------------------------------- gully cricket */
+  story('gully-rules', 'gully', 'Name a classic gully cricket rule', {
+    single: ['One tip one hand|one pitch one hand|one hand one bounce|one tip one hand out|1 tip 1 hand|one bounce one hand'],
+    legbye: ['Over the wall is out|out of the ground is out|six is out|direct six out|hitting it in the house is out|six out'],
+    slog: ['Last man batting|last man can bat|last man bats alone|single batting', 'No LBW|no leg before'],
+    two: ['Common fielder|common player|joker', 'Trial ball|first ball trial|trial', 'Batting team umpires|batting team umpire'],
+    four: ['Baby over|baby overs|three ball over', 'Whose bat bats first|bat owner bats first|my bat my batting', 'Underarm only|underarm bowling only|no fast bowling'],
+    six: ['Whoever hits it fetches it|hitter fetches the ball|who hits gets the ball|batsman fetches the ball', 'Broken window means run|window broken run away|break a window and run|run if window breaks', 'Wall catch|catch off the wall|off the wall is out'],
+  }, { 'Whoever hits it fetches it': 'Especially from that one house.', 'Whose bat bats first': 'And the bat goes home when he does.' }),
+  story('getting-out-excuses', 'gully', "Name a batter's excuse for getting out", {
+    single: ['Bad umpiring|umpire|not out|umpire was wrong|wrong decision', 'Sun in my eyes|sun|sun was in my eyes'],
+    legbye: ['Bad pitch|pitch|the pitch', 'It was a no ball|no ball'],
+    slog: ['It kept low|stayed low|low bounce|ball kept low', 'Bad light|light|could not see the ball'],
+    two: ["I wasn't ready|not ready|wasn't ready", 'Partner ran me out|bad call|my partner|run out by partner|wrong call', 'Bad bat|bat|new bat|wrong bat'],
+    four: ['Someone moved behind the bowler|sight screen|sightscreen|movement behind the bowler', 'Bat slipped|slipped|hand slipped|the bat slipped', 'Crowd noise|noise|someone shouted|got distracted|distracted'],
+    six: ['Was going for quick runs|quick runs|team needed runs|for the team|playing for the team', 'Something in my eye|insect in my eye|fly in my eye|dust in my eye', 'I was trying a new shot|trying a new shot|new shot|practising a new shot'],
+  }, { 'Was going for quick runs': 'It was the second over.' }),
+  story('fielder-shouts', 'gully', 'Name something fielders shout in a match', {
+    single: ["Howzat|how's that|howzatt|appeal", 'Catch it|catch|catch catch'],
+    legbye: ['Mine|my ball', "Keeper's end|keeper|keepers end"],
+    slog: ["Bowler's end|bowlers end|non strikers end", 'Well bowled|good ball|nice ball|great ball|bowled'],
+    two: ['Throw it|throw|throw the ball', 'Come on boys|come on|come on lads|lets go boys', 'Shabash|shabaash'],
+    four: ['Leave it|yours|your ball', 'One more wicket|one more|one wicket', 'Look for two|two|he wants two|two there'],
+    six: ['Nice Garry|nice gary|nice lyon', 'Bowling Warnie|bowling warney|bowling shane', 'Heads up|heads', 'Walk in|walking in|walk in with the bowler'],
+  }, { 'Nice Garry': 'Nathan Lyon thanks you.' }),
+  story('kit-bag', 'gully', "Name something in a batter's kit bag", {
+    single: ['Bat', 'Pads|pad|batting pads', 'Gloves|batting gloves'],
+    legbye: ['Helmet', 'Thigh pad|thigh guard'],
+    slog: ['Box|abdominal guard|abdomen guard|centre guard|l guard|cup|guard', 'Shoes|spikes|boots|cricket shoes'],
+    two: ['Arm guard|elbow guard', 'Ball|cricket ball', 'Water bottle|bottle|water', 'Cap|hat|sun hat'],
+    four: ['Inner gloves|inners|glove inners', 'Tape|bat tape', 'Sunscreen|sun cream|zinc', 'Towel', 'Chest guard|chest pad|rib guard', 'Sweatband|wristband|headband'],
+    six: ['Bat grip|grip|spare grip|bat grips', 'Bat mallet|mallet|bat hammer|knocking hammer', 'Linseed oil|bat oil|oil', 'Sandpaper|sand paper'],
+  }, { Sandpaper: 'We are going to need a word with the captain.' }),
+  story('play-stopped', 'gully', 'Name something that has stopped play in a cricket match', {
+    single: ['Rain', 'Bad light|light|darkness'],
+    legbye: ['Injury|injured player', 'Drinks break|drinks', 'Lunch|tea|lunch break|tea break'],
+    slog: ['Dog|a dog on the field|dogs', 'Pitch invader|fan|streaker|crowd invasion|spectator|fan on the pitch', 'Wet outfield|wet ground'],
+    two: ['Floodlight failure|floodlights|power cut|lights went out|electricity', 'Bees|bee|swarm of bees|wasps', 'Crowd trouble|riot|crowd|bottles thrown'],
+    four: ['Snake|a snake', 'Fog|smog|pollution|mist', 'Snow|hail|hailstorm', 'Dangerous pitch|unsafe pitch|bad pitch', 'Birds|bird|seagulls|pigeon|pigeons'],
+    six: ['The sun|sun|sunlight|too much sun|sun glare', 'Burnt toast|toast|fire alarm|burnt food', 'Hedgehog', 'Flying ants|ants', 'Mouse|a mouse', 'Late lunch|late food|food delivery|lunch was late'],
+  }, { 'The sun': 'Napier, 2019. The players walked off because it was too sunny.', 'Burnt toast': 'Nathan Lyon was making it.', Hedgehog: 'Gloucester, 1957.', Mouse: "Lord's, 1962." }),
+  story('umpire-signals', 'gully', 'Name something an umpire has a signal for', {
+    single: ['Six|sixer', 'Four|boundary', 'Out|wicket'],
+    legbye: ['Wide|wide ball', 'No ball|noball'],
+    slog: ['Free hit', 'Bye|byes'],
+    two: ['Leg bye|leg byes', 'Third umpire|tv umpire|tv review|review|drs|tv replay'],
+    four: ['Dead ball', 'Powerplay|power play'],
+    six: ['Short run|one short', 'Penalty runs|five penalty runs|penalty', 'New ball|second new ball', 'Last hour|final hour', 'Cancel last signal|revoke signal|change of decision|revoke last signal'],
+  }),
+  story('dismissals', 'gully', 'Name a way a batter can be out', {
+    single: ['Bowled|clean bowled', 'Caught|catch', 'LBW|leg before wicket|leg before'],
+    legbye: ['Run out|runout'],
+    slog: ['Stumped|stumping'],
+    two: ['Hit wicket'],
+    four: ['Timed out|time out', 'Retired out|retired'],
+    six: ['Obstructing the field|obstruction|obstructing field', 'Hit the ball twice|double hit|hitting the ball twice', 'Handled the ball|handling the ball|handled ball'],
+  }, { 'Timed out': 'Angelo Mathews would like to show you his helmet strap.' }),
+
+  /* ------------------------------------------------------- off the field */
+  story('nicknames', 'personality', "Type a famous cricketer's nickname", {
+    single: ['Hitman|hit man', 'Captain Cool', 'King Kohli|king|chiku|cheeku'],
+    legbye: ['Master Blaster|little master', 'The Wall|wall', 'Thala|mahi', 'God of Cricket|god'],
+    slog: ['Universe Boss|universal boss', 'Mr 360|mr 360 degree|mister 360|superman', 'Dada|prince of kolkata|bengal tiger', 'Mr IPL|chinna thala', 'Boom|boom boom', 'SKY'],
+    two: ['Turbanator|bhajji', 'Jumbo', 'Sir Jadeja|jaddu|sir|rockstar', 'Punter', 'Gabbar', 'Nawab of Najafgarh|viru|sultan of multan', 'Big Show', 'The Don|don'],
+    four: ['Pigeon', 'Very Very Special|very very special laxman', 'Freddie|fred', 'KP', 'Haryana Hurricane', 'Sixer King', 'Kung Fu Pandya|kung fu', 'Slinga Malinga|slinga', 'Bazball|baz'],
+    six: ['White Lightning', 'Whispering Death', 'Tugga|ice man|iceman', 'Beefy', 'Big Bird', 'Smokin Joe|smokey', 'Mr Cricket', 'Zulu'],
+  }, { 'Whispering Death': 'Michael Holding. You never heard him coming.', Pigeon: 'McGrath, on account of the legs.' }),
+  story('gone-into-politics', 'personality', 'Name an Indian cricketer who went into politics', {
+    single: ['Gautam Gambhir', 'Navjot Singh Sidhu|sidhu|navjot sidhu'],
+    legbye: ['Mohammad Azharuddin|azhar', 'Sachin Tendulkar'],
+    slog: ['Harbhajan Singh|bhajji', 'Yusuf Pathan'],
+    two: ['Kirti Azad', 'Mohammad Kaif', 'Ravindra Jadeja'],
+    four: ['Manoj Tiwary|manoj tiwari', 'Sreesanth|s sreesanth', 'Ambati Rayudu', 'Chetan Chauhan'],
+    six: ['Ashoke Dinda|ashok dinda', 'Laxmi Ratan Shukla|lr shukla|shukla', 'Mansur Ali Khan Pataudi|tiger pataudi|pataudi', 'Kedar Jadhav'],
+  }),
+  story('married-an-actor', 'personality', 'Name an Indian cricketer who married an actor', {
+    single: ['Virat Kohli'],
+    legbye: ['KL Rahul', 'Hardik Pandya'],
+    slog: ['Yuvraj Singh', 'Harbhajan Singh|bhajji'],
+    two: ['Zaheer Khan'],
+    four: ['Mansur Ali Khan Pataudi|tiger pataudi|pataudi', 'Mohammad Azharuddin|azhar'],
+    six: ['Manish Pandey', 'Manoj Prabhakar'],
+  }, { 'Mansur Ali Khan Pataudi': 'He married Sharmila Tagore.' }),
+  story('facial-hair', 'personality', 'Name a cricketer famous for a beard or moustache', {
+    single: ['Virat Kohli', 'Shikhar Dhawan', 'Ravindra Jadeja'],
+    legbye: ['Kapil Dev', 'KL Rahul', 'Moeen Ali'],
+    slog: ['Hashim Amla', 'Mitchell Johnson', 'Kane Williamson'],
+    two: ['WG Grace|w g grace|grace', 'Merv Hughes', 'David Boon'],
+    four: ['Dennis Lillee', 'Ian Botham', 'Ravi Shastri', 'Graham Gooch'],
+    six: ['Max Walker', 'Rod Marsh', 'Sandeep Patil', 'Greg Matthews'],
+  }, { 'Merv Hughes': 'The moustache had its own postcode.' }),
+  story('celebrations', 'personality', 'Name a cricketer with a famous celebration', {
+    single: ['Virat Kohli', 'Ravindra Jadeja', 'Mohammed Siraj'],
+    legbye: ['Shikhar Dhawan', 'Dwayne Bravo|dj bravo', 'Imran Tahir', 'Sourav Ganguly'],
+    slog: ['Chris Gayle', 'KL Rahul', 'Brett Lee', 'Abhishek Sharma'],
+    two: ['Sheldon Cottrell', 'Tabraiz Shamsi', 'Andrew Flintoff|freddie flintoff', 'Joe Root', 'Travis Head'],
+    four: ['Kesrick Williams', 'Stuart Broad', 'Digvesh Rathi|digvesh singh rathi', 'Mushfiqur Rahim', 'Sreesanth|s sreesanth', 'David Warner'],
+    six: ['Nazmul Islam|nazmul islam apu', 'Monty Panesar', 'Merv Hughes'],
+  }, { 'Sheldon Cottrell': 'A soldier, saluting.', 'Tabraiz Shamsi': 'He rings someone on his shoe.', 'Imran Tahir': 'Last seen sprinting past midwicket.' }),
+  story('another-sport', 'personality', 'Name a cricketer who was seriously good at another sport', {
+    single: ['MS Dhoni', 'AB de Villiers'],
+    legbye: ['Yuzvendra Chahal|yuzi chahal', 'Jonty Rhodes', 'Ellyse Perry'],
+    slog: ['Andrew Flintoff|freddie flintoff', 'Ricky Ponting', 'Jemimah Rodrigues', 'Kapil Dev'],
+    two: ['Ian Botham', 'Viv Richards|vivian richards', 'Yuvraj Singh', 'Brian Lara'],
+    four: ['Suzie Bates', 'Sophie Devine', 'Ash Barty|ashleigh barty', 'Denis Compton'],
+    six: ['Rudi van Vuuren|van vuuren', 'Jeff Wilson', 'CB Fry|c b fry|fry', 'Andy Goram', 'Geoff Hurst'],
+  }, { 'Yuzvendra Chahal': 'He played chess for India.', 'Yuvraj Singh': 'A roller-skating champion as a boy.', 'Rudi van Vuuren': 'Cricket and rugby World Cups in the same year.', 'Ash Barty': 'She took a break from tennis to play in the Big Bash.', 'Geoff Hurst': 'One match for Essex. A World Cup hat-trick for England.' }),
+  story('weird-actions', 'personality', 'Name a bowler with a weird bowling action', {
+    single: ['Jasprit Bumrah', 'Lasith Malinga'],
+    legbye: ['Muttiah Muralitharan|murali|muralidaran', 'Matheesha Pathirana'],
+    slog: ['Sunil Narine', 'Ajantha Mendis', 'Kedar Jadhav'],
+    two: ['Paul Adams', 'Jeff Thomson', 'Ravichandran Ashwin'],
+    four: ['Shivil Kaushik', 'Mike Procter', 'Colin Croft', 'Nuwan Thushara'],
+    six: ['Max Walker', 'Lance Cairns', 'Kevin Koththigoda', 'Bob Willis'],
+  }, { 'Paul Adams': 'The frog in a blender.', 'Max Walker': 'Tangles, for good reason.', 'Kevin Koththigoda': 'Looks at the sky, bowls at the stumps.' }),
+
+  /* --------------------------------------------------------------- family */
+  story('brothers', 'family', 'Name a cricketer whose brother also played international cricket', {
+    single: ['Hardik Pandya', 'Irfan Pathan', 'Steve Waugh|waugh'],
+    legbye: ['Krunal Pandya', 'Yusuf Pathan', 'Mark Waugh', 'Brett Lee|lee'],
+    slog: ['Mitchell Marsh|marsh', 'Sam Curran|curran', 'Morne Morkel|morkel', 'Brendon McCullum|mccullum', 'Michael Hussey|hussey|mike hussey', 'Dwayne Bravo|bravo'],
+    two: ['Shaun Marsh', 'Tom Curran', 'Albie Morkel', 'David Hussey', 'Greg Chappell|chappell', 'Ian Chappell', 'Andy Flower|flower', "Kevin O'Brien|obrien", 'Darren Bravo', 'Shai Hope|hope', 'Mohinder Amarnath|amarnath'],
+    four: ['Nathan McCullum', 'Grant Flower', 'Martin Crowe|crowe', 'Richard Hadlee|hadlee', "Niall O'Brien", 'Graeme Pollock|pollock', 'Arjuna Ranatunga|ranatunga', 'Jamie Overton|overton', 'Craig Overton', 'Trevor Chappell', 'Surinder Amarnath'],
+    six: ['Shane Lee', 'Ben Curran', 'Kyle Hope', 'Jeff Crowe', 'Dayle Hadlee', 'Hamish Marshall|marshall', 'James Marshall', 'Ian Greig', 'Tony Greig|greig', 'Adam Hollioake|hollioake', 'Ben Hollioake', 'Peter Pollock'],
+  }, { 'Hamish Marshall': 'He has an identical twin. Good luck to the scorers.', 'Trevor Chappell': 'Yes, the underarm one.' }),
+  story('famous-dads', 'family', 'Name a cricketer whose dad also played international cricket', {
+    single: ['Yuvraj Singh', 'Stuart Broad', 'Mitchell Marsh|marsh'],
+    legbye: ['Stuart Binny', 'Shaun Marsh', 'Sam Curran|curran'],
+    slog: ['Jonny Bairstow', 'Shaun Pollock', 'Rohan Gavaskar', 'Tom Latham'],
+    two: ['Sanjay Manjrekar', 'Mohinder Amarnath|amarnath', 'Alec Stewart', 'Chris Cairns', 'Tom Curran', 'Ryan Sidebottom'],
+    four: ['Tagenarine Chanderpaul', 'Richard Hadlee', 'Simon Jones', 'Mansur Ali Khan Pataudi|tiger pataudi|pataudi', 'Bas de Leede|de leede', 'Mark Butcher', 'Ben Curran'],
+    six: ['Ashok Mankad', 'Chris Cowdrey', 'Dean Headley', 'Kyle Jarvis', 'Doug Bracewell', 'Surinder Amarnath'],
+  }, { 'Ashok Mankad': 'Son of Vinoo. Yes, that Mankad.', 'Dean Headley': 'His grandfather played too.' }),
+  story('surname-jobs', 'family', 'Name a cricketer whose surname is also a job', {
+    single: ['Steve Smith|steven smith|smith', 'Alastair Cook|cook'],
+    legbye: ['Jofra Archer', 'David Miller|miller', 'Ross Taylor|taylor', 'Jos Buttler'],
+    slog: ['Farokh Engineer', 'Ollie Pope', 'Malcolm Marshall', 'Graeme Smith', 'Ian Bishop'],
+    two: ['Mark Butcher', 'Mark Taylor', 'Romario Shepherd', 'Ashleigh Gardner|ash gardner', 'Brendan Taylor', 'Keith Miller', 'Robin Smith', 'Heather Knight|knight'],
+    four: ['Nari Contractor', 'Glenn Turner', 'Michael Slater', 'Ian Butler', 'Nick Knight', 'Nathan Smith', 'Brandon King'],
+    six: ['Hilton Cartwright', 'Mark Priest', 'Bob Barber', 'Paul Parker', 'Carl Hooper', 'Jimmy Cook', 'Sam Cook'],
+  }, { 'Farokh Engineer': 'He was a wicketkeeper.', 'Nari Contractor': 'He built an innings.', 'Mark Priest': 'He bowled left-arm spin for New Zealand. Religiously.', 'Carl Hooper': 'A hooper makes hoops for barrels. Well played.' }),
+
+  /* ------------------------------------------------------------ big screen */
+  story('cricket-films', 'screen', 'Name a film or series about cricket', {
+    single: ['Lagaan', 'MS Dhoni: The Untold Story|ms dhoni|dhoni|m s dhoni|the untold story|untold story'],
+    legbye: ['83|eighty three', 'Iqbal', 'Jersey'],
+    slog: ['Jannat', 'Azhar', 'Patiala House', 'Sachin: A Billion Dreams|a billion dreams|sachin'],
+    two: ['Dil Bole Hadippa', 'Ghoomer', 'Shabaash Mithu|shabash mithu', 'Mr & Mrs Mahi|mr and mrs mahi', 'Kai Po Che', 'Inside Edge', 'The Test|test'],
+    four: ['Ferrari Ki Sawaari', 'Kaun Pravin Tambe?|kaun pravin tambe', 'Chennai 600028|chennai 28', 'Fire in Babylon', 'The Zoya Factor|zoya factor', 'Victory', 'Kanaa', '800'],
+    six: ['Awwal Number', 'Stumped', 'Lubber Pandhu', 'Bodyline', 'Hattrick|hat trick', 'Chain Kulii Ki Main Kulii', 'Out of the Ashes', 'Death of a Gentleman', 'The Edge'],
+  }, { 'Awwal Number': 'Aamir Khan, a Dev Anand script and a bomb at the stadium.' }),
+  story('lagaan-xi', 'screen', "Name a player in Bhuvan's XI from Lagaan", {
+    single: ['Bhuvan|aamir khan'],
+    legbye: ['Kachra'],
+    slog: ['Lakha'],
+    two: ['Bhura', 'Guran', 'Deva|deva singh sodhi|deva singh'],
+    four: ['Ismail', 'Bagha'],
+    six: ['Goli', 'Arjan', 'Ishwar|ishwar kaka'],
+  }, { Kachra: 'The original mystery spinner.', Goli: 'He bowled with a sling action, and the English were not happy.', Lakha: 'He came good in the end.' }),
+  story('shastri-lines', 'screen', 'Type a classic Ravi Shastri commentary line', {
+    single: ['Tracer bullet|like a tracer bullet|went like a tracer bullet'],
+    legbye: ['Dhoni finishes off in style|finishes off in style|dhoni finishes it off in style'],
+    slog: ['Edged and taken', 'India lift the World Cup after 28 years|a magnificent strike into the crowd|magnificent strike into the crowd|into the crowd'],
+    two: ['Just what the doctor ordered|what the doctor ordered', 'Up in the air and taken|in the air and taken|in the air'],
+    four: ['The atmosphere is electric|electric atmosphere|electric', 'Cricket is the winner|cricket is the real winner|the real winner is cricket'],
+    six: ['Cat among the pigeons|set the cat among the pigeons|put the cat among the pigeons', 'Flashed and flashed hard|flashes and flashes hard|flash hard', 'All three results are possible|three results possible|all three results possible'],
+  }),
+
+  /* -------------------------------------------------- places and prizes */
+  story('grounds-named-after-people', 'places', 'Name a cricket ground named after a person', {
+    single: ['Wankhede Stadium|wankhede', 'Narendra Modi Stadium|narendra modi|motera'],
+    legbye: ['Arun Jaitley Stadium|arun jaitley|feroz shah kotla|kotla', 'M Chinnaswamy Stadium|chinnaswamy', 'MA Chidambaram Stadium|chidambaram|chepauk'],
+    slog: ['Rajiv Gandhi Stadium|rajiv gandhi|uppal', 'Sawai Mansingh Stadium|sawai mansingh|mansingh', 'DY Patil Stadium|dy patil'],
+    two: ['Sir Vivian Richards Stadium|vivian richards|viv richards stadium', 'Atal Bihari Vajpayee Ekana Stadium|ekana|atal bihari vajpayee', 'R Premadasa Stadium|premadasa', 'IS Bindra Stadium|is bindra|bindra|mohali', 'Brabourne Stadium|brabourne'],
+    four: ['Eden Gardens|eden', 'Daren Sammy Stadium|daren sammy|darren sammy', 'Brian Lara Stadium|brian lara', 'Sheikh Zayed Stadium|sheikh zayed', 'Allan Border Field|allan border', 'Holkar Stadium|holkar', 'Mahinda Rajapaksa Stadium|mahinda rajapaksa'],
+    six: ["Lord's|lords cricket ground", 'Bourda', 'Karen Rolton Oval|karen rolton', 'Zahur Ahmed Chowdhury Stadium|zahur ahmed chowdhury|zahur ahmed', 'Bert Sutcliffe Oval|bert sutcliffe', 'Shaheed Veer Narayan Singh Stadium|veer narayan singh|shaheed veer narayan singh'],
+  }, { "Lord's": 'After Thomas Lord. Nothing to do with lords.', 'Eden Gardens': "After the Eden sisters, not Adam's." }),
+  story('t20-world-cup-hosts', 'places', "Name a place that has hosted a men's T20 World Cup", {
+    single: ['India', 'Australia'],
+    legbye: ['South Africa', 'England'],
+    slog: ['West Indies|barbados|the caribbean|caribbean', 'Sri Lanka'],
+    two: ['UAE|united arab emirates|dubai'],
+    four: ['Bangladesh', 'USA|united states|america|us|united states of america'],
+    six: ['Oman'],
+  }, { Oman: 'Six matches in 2021, all at Al Amerat.' }),
+  story('trophies', 'places', 'Name a cricket trophy', {
+    single: ['World Cup|odi world cup|cricket world cup', 'The Ashes|ashes|ashes urn', 'IPL|ipl trophy'],
+    legbye: ['Border-Gavaskar Trophy|border gavaskar|bgt', 'Champions Trophy', 'Asia Cup', 'T20 World Cup', 'Ranji Trophy|ranji'],
+    slog: ['World Test Championship|wtc|test mace|wtc mace', 'Duleep Trophy|duleep', 'Vijay Hazare Trophy|vijay hazare', 'Syed Mushtaq Ali Trophy|syed mushtaq ali|smat'],
+    two: ['Irani Cup|irani trophy|irani', 'Chappell-Hadlee Trophy|chappell hadlee', 'Pataudi Trophy|pataudi', 'Anderson-Tendulkar Trophy|anderson tendulkar|tendulkar anderson', 'Sheffield Shield', 'Freedom Trophy|gandhi mandela trophy|gandhi mandela'],
+    four: ['Deodhar Trophy|deodhar', 'Frank Worrell Trophy|frank worrell', 'Cooch Behar Trophy|cooch behar', 'CK Nayudu Trophy|ck nayudu', 'Warne-Muralitharan Trophy|warne murali|warne muralitharan', 'Trans-Tasman Trophy|trans tasman', 'Wisden Trophy|wisden'],
+    six: ["Basil D'Oliveira Trophy|basil doliveira|d'oliveira", 'Richards-Botham Trophy|richards botham', 'Crowe-Thorpe Trophy|crowe thorpe', 'Plunket Shield|plunket', 'Sobers-Tissera Trophy|sobers tissera', 'Tangiwai Shield|tangiwai'],
+  }),
+  story('lost-ipl-teams', 'places', 'Name an IPL team name that no longer exists', {
+    single: ['Deccan Chargers|deccan', 'Delhi Daredevils|daredevils'],
+    legbye: ['Kings XI Punjab|kings 11 punjab|kxip'],
+    slog: ['Gujarat Lions', 'Royal Challengers Bangalore|bangalore'],
+    two: ['Rising Pune Supergiant|rising pune supergiants|rising pune|rps|pune supergiants'],
+    four: ['Pune Warriors India|pune warriors'],
+    six: ['Kochi Tuskers Kerala|kochi tuskers|kochi'],
+  }, { 'Kochi Tuskers Kerala': 'One season. Orange and purple. Never forget.' }),
+
+  /* ------------------------------------------------------------ rare feats */
+  story('six-sixes', 'feats', 'Name a batter who has hit six sixes in an over', {
+    single: ['Yuvraj Singh'],
+    legbye: ['Kieron Pollard', 'Ravi Shastri'],
+    slog: ['Herschelle Gibbs', 'Ruturaj Gaikwad'],
+    two: ['Garfield Sobers|gary sobers|garry sobers', 'Priyansh Arya'],
+    four: ['Hazratullah Zazai', 'Dipendra Singh Airee|dipendra airee|airee', 'Thisara Perera', 'Leo Carter'],
+    six: ['Jaskaran Malhotra', 'Ross Whiteley', 'Darius Visser', 'Kushal Bhurtel', 'Manan Bashir'],
+  }, { 'Ruturaj Gaikwad': 'He hit seven. There was a no-ball.', 'Yuvraj Singh': 'Flintoff should have stayed quiet.', 'Ravi Shastri': 'Like a tracer bullet, six times.' }),
+  story('ipl-winning-captains', 'feats', 'Name a captain who has won the IPL', {
+    single: ['MS Dhoni', 'Rohit Sharma'],
+    legbye: ['Gautam Gambhir', 'Hardik Pandya'],
+    slog: ['Rajat Patidar', 'Shreyas Iyer'],
+    two: ['Shane Warne'],
+    four: ['David Warner'],
+    six: ['Adam Gilchrist'],
+  }, { 'Adam Gilchrist': 'Deccan Chargers, 2009, in South Africa.', 'Rajat Patidar': 'Seventeen seasons without a title, then two in a row.' }),
+  story('orange-cap', 'feats', 'Name a batter who has won the IPL Orange Cap', {
+    single: ['Virat Kohli', 'Chris Gayle'],
+    legbye: ['David Warner', 'Shubman Gill', 'Vaibhav Suryavanshi|vaibhav sooryavanshi|sooryavanshi'],
+    slog: ['Jos Buttler', 'KL Rahul', 'Sai Sudharsan'],
+    two: ['Sachin Tendulkar', 'Ruturaj Gaikwad', 'Kane Williamson'],
+    four: ['Robin Uthappa', 'Michael Hussey|mike hussey', 'Matthew Hayden'],
+    six: ['Shaun Marsh'],
+  }, { 'Shaun Marsh': 'The very first one. An uncapped 24-year-old.' }),
+  story('purple-cap', 'feats', 'Name a bowler who has won the IPL Purple Cap since 2009', {
+    single: ['Lasith Malinga', 'Bhuvneshwar Kumar|bhuvi'],
+    legbye: ['Dwayne Bravo', 'Kagiso Rabada'],
+    slog: ['Harshal Patel', 'Yuzvendra Chahal|yuzi chahal', 'Mohammed Shami'],
+    two: ['Prasidh Krishna', 'Imran Tahir'],
+    four: ['Mohit Sharma', 'Morne Morkel', 'Andrew Tye|aj tye'],
+    six: ['RP Singh', 'Pragyan Ojha'],
+  }),
+  story('world-cup-hat-tricks', 'feats', "Name a bowler with a men's ODI World Cup hat-trick since 2000", {
+    single: ['Mohammed Shami', 'Lasith Malinga'],
+    legbye: ['Brett Lee'],
+    slog: ['Trent Boult'],
+    two: ['Chaminda Vaas'],
+    four: ['Kemar Roach'],
+    six: ['JP Duminy', 'Steven Finn'],
+  }, { 'Chaminda Vaas': 'The first three balls of the match.', 'JP Duminy': 'Part-time spin, full-time hat-trick.' }),
+  story('hundred-tests-india', 'feats', 'Name a cricketer who has played 100 Tests for India', {
+    single: ['Sachin Tendulkar', 'Virat Kohli', 'Rahul Dravid'],
+    legbye: ['Sunil Gavaskar', 'Kapil Dev', 'Anil Kumble'],
+    slog: ['VVS Laxman|laxman', 'Sourav Ganguly', 'Ravichandran Ashwin'],
+    two: ['Virender Sehwag', 'Cheteshwar Pujara'],
+    four: ['Harbhajan Singh|bhajji', 'Ishant Sharma'],
+    six: ['Dilip Vengsarkar'],
+  }),
+  story('test-500-wickets', 'feats', 'Name a bowler with 500 Test wickets', {
+    single: ['Shane Warne', 'Muttiah Muralitharan|murali|muralidaran'],
+    legbye: ['James Anderson|jimmy anderson', 'Anil Kumble'],
+    slog: ['Ravichandran Ashwin', 'Stuart Broad'],
+    two: ['Glenn McGrath'],
+    four: ['Nathan Lyon'],
+    six: ['Courtney Walsh'],
+  }, { 'Courtney Walsh': 'The first to get there. Also a legendary number 11.' }),
+  story('left-arm-quicks-india', 'feats', 'Name a left-arm quick bowler who has played for India', {
+    single: ['Zaheer Khan', 'Arshdeep Singh'],
+    legbye: ['Ashish Nehra', 'Irfan Pathan'],
+    slog: ['T Natarajan|natarajan|thangarasu natarajan', 'Khaleel Ahmed'],
+    two: ['RP Singh|rudra pratap singh', 'Jaydev Unadkat'],
+    four: ['Barinder Sran', 'Chetan Sakariya', 'Karsan Ghavri'],
+    six: ['Sreenath Aravind|s aravind', 'Rashid Patel', 'Rusi Surti'],
+  }),
+  story('left-arm-wrist-spin', 'feats', 'Name a bowler of left-arm wrist spin', {
+    single: ['Kuldeep Yadav'],
+    legbye: ['Tabraiz Shamsi', 'Noor Ahmad'],
+    slog: ['Brad Hogg'],
+    two: ['Paul Adams', 'Michael Bevan'],
+    four: ['Lakshan Sandakan', 'Garfield Sobers|gary sobers|garry sobers', 'Vignesh Puthur', 'Simon Katich'],
+    six: ['Chuck Fleetwood-Smith|fleetwood smith', 'Dave Mohammed', 'Beau Casson', 'Johnny Wardle', 'Denis Compton', 'Michael Rippon'],
+  }),
+  story('india-test-keepers', 'feats', 'Name someone who has kept wicket for India in a Test', {
+    single: ['MS Dhoni|dhoni', 'Rishabh Pant|pant|rishabh'],
+    legbye: ['Wriddhiman Saha|saha', 'Dhruv Jurel|jurel', 'KL Rahul|rahul'],
+    slog: ['Dinesh Karthik|karthik|dk', 'Parthiv Patel|parthiv', 'Nayan Mongia|mongia'],
+    two: ['Kiran More|more', 'Syed Kirmani|kirmani', 'KS Bharat|bharat|srikar bharat', 'Farokh Engineer|engineer', 'Ishan Kishan|kishan|ishan'],
+    four: ['Ajay Ratra|ratra', 'Deep Dasgupta|dasgupta', 'Budhi Kunderan|kunderan', 'MSK Prasad', 'Naman Ojha|ojha', 'Chandrakant Pandit|pandit'],
+    six: ['Samir Dighe|sameer dighe|dighe', 'Vijay Dahiya|dahiya', 'Saba Karim|karim', 'Naren Tamhane|tamhane', 'Sadanand Viswanath|viswanath|sadanand', 'Bharath Reddy|reddy', 'Probir Sen|khokhan sen', 'Janardan Navle|navle'],
+  }),
+]
