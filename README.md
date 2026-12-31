@@ -11,13 +11,13 @@ A from-scratch clone of the Krillion.io mechanics, re-themed for all-time cricke
 - Each answer is matched against a curated bank and scored by rarity:
   - Duck 0 🦆 — no answer in time (a miss or a time-out)
   - Single 1 🏃 — the obvious answer everyone gives
-  - Leg Bye 10 🦵 — a run nobody meant to score
-  - Slog 50 💥 — the famously clever pick everyone swings at
-  - Two 100 ✌️ — solid, keeps the innings moving
-  - Four 200 🏏 — genuinely uncommon
-  - Six 500 🏆 — the rare gem, one in a million
-- Max score 3500 (7 × Six).
-- Score bands: 0–700 Duck, 701–1400 Slog, 1401–2100 Four, 2101–3500 Six.
+  - Leg Bye 3 🦵 — a run nobody meant to score
+  - Slog 8 💥 — the famously clever pick everyone swings at
+  - Two 15 ✌️ — solid, keeps the innings moving
+  - Four 30 🏏 — genuinely uncommon
+  - Six 70 🏆 — the rare gem, one in a million
+- Max score 500: seven Sixes (490) plus a 10-point perfect-innings bonus.
+- Score bands: 0–100 Duck, 101–200 Slog, 201–300 Four, 301–500 Six.
 - Resets at midnight IST (18:30 UTC). Day 1 was 2026-11-24.
 - Spelling is forgiven: normalised exact match, alias match, and transposition-aware fuzzy matching with an ambiguity guard.
 

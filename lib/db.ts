@@ -3,7 +3,7 @@ import type { BuiltPrompt } from './content'
 import { answerSimilarity, FUZZY_THRESHOLD, normalizeAnswer } from './normalize'
 import { createStore } from './store'
 import type { Store } from './store'
-import { TIERS, tierScore } from './tiers'
+import { PERFECT_BONUS, PERFECT_SCORE, TIERS, tierScore } from './tiers'
 import type { TierId } from './tiers'
 
 export type AnswerRow = {
@@ -359,7 +359,9 @@ export async function recordSubmission(params: {
 export async function completeRun(runId: string): Promise<RunRow | null> {
   const db = await getDb()
   await db.store.run(
-    'UPDATE runs SET completed_at = ? WHERE run_id = ? AND completed_at IS NULL',
+    `UPDATE runs SET completed_at = ?,
+       score = CASE WHEN score = ${PERFECT_SCORE} THEN score + ${PERFECT_BONUS} ELSE score END
+     WHERE run_id = ? AND completed_at IS NULL`,
     Date.now(),
     runId,
   )

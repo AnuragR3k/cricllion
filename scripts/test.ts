@@ -2,7 +2,7 @@ import { buildPromptBank } from '../lib/content'
 import { getBank, getDb, matchAnswer } from '../lib/db'
 import { normalizeAnswer } from '../lib/normalize'
 import { drawPrompts } from '../lib/schedule'
-import { TIERS } from '../lib/tiers'
+import { MAX_DAY_SCORE, PERFECT_SCORE, ROUNDS_PER_DAY, TIERS, bandFor, perfectBonus } from '../lib/tiers'
 
 let failures = 0
 
@@ -64,7 +64,7 @@ if (!grounds) {
   const exact = await matchAnswer('test-grounds', "Lord's")
   check('exact match', exact?.tier === 'single' && exact?.score === 1, JSON.stringify(exact))
   const article = await matchAnswer('test-grounds', 'The Oval!')
-  check('punctuation tolerant', article?.tier === 'legbye' && article?.score === 10, JSON.stringify(article))
+  check('punctuation tolerant', article?.tier === 'legbye' && article?.score === 3, JSON.stringify(article))
   const alias = await matchAnswer('test-grounds', 'Eden Garden')
   check('alias hits a tier', alias?.answer === 'Eden Gardens' && alias.score === 1, JSON.stringify(alias))
   const typo = await matchAnswer('test-grounds', 'Wankde')
@@ -72,8 +72,14 @@ if (!grounds) {
   const miss = await matchAnswer('test-grounds', 'quantum physics')
   check('nonsense misses', miss === null, JSON.stringify(miss))
   const six = await matchAnswer('test-grounds', 'Bourda')
-  check('top tier is 500', six?.tier === 'six' && six?.score === 500, JSON.stringify(six))
+  check('top tier is 70', six?.tier === 'six' && six?.score === 70, JSON.stringify(six))
 }
+
+console.log('\n=== scoring ===')
+check('seven Sixes is a perfect innings', TIERS.six.score * ROUNDS_PER_DAY === PERFECT_SCORE)
+check('perfect innings scores 500', PERFECT_SCORE + perfectBonus(PERFECT_SCORE) === 500 && MAX_DAY_SCORE === 500)
+check('no bonus short of perfect', perfectBonus(PERFECT_SCORE - 1) === 0 && perfectBonus(0) === 0)
+check('bands change at 101, 201 and 301', [100, 101, 200, 201, 300, 301].map((n) => bandFor(n).tier).join() === 'duck,slog,slog,four,four,six')
 
 console.log('\n=== 70% autocorrect ===')
 const nations = prompts.find((prompt) => prompt.id === 'test-nations')

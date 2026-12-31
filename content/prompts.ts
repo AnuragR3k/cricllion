@@ -14,7 +14,7 @@ export type CuratedPrompt = {
   answers: SeedAnswer[]
 }
 
-/** Tier points: single 1, leg bye 10, slog 50, two 100, four 200, six 500. */
+/** Tier points: single 1, leg bye 3, slog 8, two 15, four 30, six 70. */
 function g(tier: TierId, names: string[]): SeedAnswer[] {
   return names.map((answer) => ({ answer, tier }))
 }

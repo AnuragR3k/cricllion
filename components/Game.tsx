@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ANSWER_MS, MISS_MARK, TIERS } from '@/lib/tiers'
+import { ANSWER_MS, MAX_DAY_SCORE, MISS_MARK, PERFECT_BONUS, TIERS } from '@/lib/tiers'
 import type { TierId } from '@/lib/tiers'
-import { playConfirm, playCorrect, playWrong, setMuted } from '@/lib/sound'
-import InningsScene from '@/components/InningsScene'
-import PixelWorld from '@/components/PixelWorld'
-import { ScoreComparisonChart } from '@/components/ScoreComparisonChart'
+import { playConfirm, playResult, playStrike, playWrong, setMuted } from '@/lib/sound'
+import StadiumScene from '@/components/StadiumScene'
+import WagonWheel from '@/components/WagonWheel'
+import type { SceneId } from '@/lib/stadium'
 import PluckedText from '@/components/kokonutui/plucked-text'
 import type {
   Prompt,
@@ -20,6 +20,17 @@ import type {
 
 const PLAYER_KEY = 'dm-player-v1'
 const COUNTDOWN_STEP_MS = 650
+
+/** How long a result stays up before the next ball, by the scene it plays. */
+const REVIEW_MS: Record<TierId, number> = {
+  duck: 9500,
+  single: 4000,
+  legbye: 4000,
+  slog: 4800,
+  two: 4400,
+  four: 7500,
+  six: 9000,
+}
 
 type Phase = 'loading' | 'intro' | 'playing' | 'done'
 
@@ -54,20 +65,7 @@ function buildShareText(summary: Summary): string {
   const row = summary.results
     .map((result) => (result.tier ? TIERS[result.tier].mark : MISS_MARK))
     .join(' ')
-  return `Cricllion 🏏\n${summary.score}\n\n${row}`
-}
-
-function todayIST(): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date())
-  } catch {
-    return new Date().toISOString().slice(0, 10)
-  }
+  return `Cricllion 🏏\n${summary.score} / ${MAX_DAY_SCORE}\n\n${row}`
 }
 
 function pad2(value: number): string {
@@ -112,6 +110,9 @@ export default function Game() {
   const [remaining, setRemaining] = useState(ANSWER_MS)
   const [countdown, setCountdown] = useState(0)
   const [copied, setCopied] = useState(false)
+  /** The ball has landed, so the result can be shown. */
+  const [landed, setLanded] = useState(false)
+  const [take, setTake] = useState(0)
 
   const inputRef = useRef<HTMLInputElement | null>(null)
   const deadlineRef = useRef(0)
@@ -278,7 +279,6 @@ export default function Game() {
         }
 
         setConfirm(null)
-        playCorrect(data.tier ?? null)
         const item: ResultItem = {
           promptId: prompt.id,
           slot: data.slot,
@@ -292,6 +292,8 @@ export default function Game() {
         }
         const next = [...results, item]
         setResults(next)
+        setLanded(false)
+        setTake((value) => value + 1)
         setReview({
           tier: data.tier ?? null,
           score: data.score ?? 0,
@@ -302,7 +304,7 @@ export default function Game() {
           autocorrected: data.autocorrected ?? false,
         })
         if (advanceRef.current) window.clearTimeout(advanceRef.current)
-        advanceRef.current = window.setTimeout(() => advance(next), 3600)
+        advanceRef.current = window.setTimeout(() => advance(next), REVIEW_MS[item.tier ?? 'duck'])
       } catch {
         setError('Signal lost. Check your connection and send it again.')
       } finally {
@@ -377,6 +379,32 @@ export default function Game() {
     }
   }, [playerId])
 
+  const scene: SceneId = phase === 'playing' && review ? (review.tier ?? 'duck') : 'idle'
+
+  // The moon keeps a bite for every Six already hit, not the one in the air.
+  const moonBites = (review ? results.slice(0, -1) : results).filter((result) => result.tier === 'six').length
+
+  const handleStrike = useCallback(() => playStrike(reviewRef.current?.tier ?? 'duck'), [])
+
+  const handleImpact = useCallback(() => {
+    setLanded(true)
+    playResult(reviewRef.current?.tier ?? 'duck')
+  }, [])
+
+  const replay = useCallback(() => {
+    if (advanceRef.current) window.clearTimeout(advanceRef.current)
+    advanceRef.current = window.setTimeout(() => advance(results), REVIEW_MS[review?.tier ?? 'duck'])
+    setLanded(false)
+    setTake((value) => value + 1)
+  }, [advance, results, review])
+
+  const goHome = useCallback(() => {
+    if (advanceRef.current) window.clearTimeout(advanceRef.current)
+    advanceRef.current = null
+    setReview(null)
+    setPhase('intro')
+  }, [])
+
   const toggleSound = useCallback(() => {
     const next = !muted
     setMuted(next)
@@ -411,7 +439,7 @@ export default function Game() {
   if (booting) {
     return (
       <>
-        <PixelWorld />
+        <StadiumScene view="home" scene="idle" take={0} />
         <main className="shell">
           <div className="loading">Walking out to bat…</div>
         </main>
@@ -423,7 +451,16 @@ export default function Game() {
     <>
       {/* The backdrop sits beside the shell, not inside it: a positioned sibling
           of the content container can't out-paint the flow content. */}
-      <PixelWorld />
+      {phase === 'done' ? null : (
+        <StadiumScene
+          view={phase === 'playing' ? 'play' : 'home'}
+          scene={scene}
+          take={take}
+          sixes={moonBites}
+          onStrike={handleStrike}
+          onImpact={handleImpact}
+        />
+      )}
       <main className="shell">
       {phase === 'intro' ? (
         <Intro
@@ -443,6 +480,8 @@ export default function Game() {
           index={index}
           results={results}
           review={review}
+          landed={landed}
+          onReplay={replay}
           remaining={remaining}
           countdown={countdown}
           input={input}
@@ -460,7 +499,7 @@ export default function Game() {
           onNext={() => advance(results)}
           onFinish={() => runId && playerId && void completeInnings(runId, playerId)}
           onRestart={() => void start()}
-          onHome={() => setPhase('intro')}
+          onHome={goHome}
         />
       ) : null}
 
@@ -474,6 +513,9 @@ export default function Game() {
           error={error}
           onShare={() => void handleShare()}
           onPlayAgain={() => void start()}
+          onHome={goHome}
+          muted={muted}
+          onToggleSound={toggleSound}
           onToggleSheet={() => {
             setSheetOpen((open) => !open)
             if (!reveal && summary) void loadReveal(summary.runId)
@@ -485,6 +527,67 @@ export default function Game() {
       </main>
     </>
   )
+}
+
+const LADDER: TierId[] = ['single', 'legbye', 'slog', 'two', 'four', 'six']
+
+function SoundButton({ muted, onToggle }: { muted: boolean; onToggle: () => void }) {
+  return (
+    <button
+      className="icon-btn"
+      type="button"
+      onClick={onToggle}
+      aria-label="Sound"
+      aria-pressed={!muted}
+    >
+      <svg viewBox="0 0 8 8" aria-hidden="true">
+        <path d="M0 3h1v2H0zM1 2h1v4H1zM2 1h1v6H2z" />
+        {muted ? (
+          <path d="M4 2h1v1H4zM7 2h1v1H7zM5 3h2v2H5zM4 5h1v1H4zM7 5h1v1H7z" />
+        ) : (
+          <path d="M4 3h1v2H4zM6 2h1v4H6z" />
+        )}
+      </svg>
+    </button>
+  )
+}
+
+function HomeButton({ onHome }: { onHome: () => void }) {
+  return (
+    <button className="icon-btn" type="button" onClick={onHome} aria-label="Back to home">
+      <svg viewBox="0 0 8 8" aria-hidden="true">
+        <path d="M3 1h1v1H3zM2 2h2v1H2zM1 3h6v2H1zM2 5h2v1H2zM3 6h1v1H3z" />
+      </svg>
+    </button>
+  )
+}
+
+/** What each ball was worth, the way a scorer would write the over. */
+function BallTracker({ results, active }: { results: ResultItem[]; active: number }) {
+  return (
+    <ol className="balls" aria-label={`${results.length} of 7 balls played`}>
+      {Array.from({ length: 7 }, (_, slot) => {
+        const result = results[slot]
+        return (
+          <li
+            key={slot}
+            className={result ? 'done' : slot === active ? 'active' : undefined}
+            style={
+              result
+                ? ({ '--tier': TIERS[result.tier ?? 'duck'].color } as CSSProperties)
+                : undefined
+            }
+          >
+            {result ? ballMark(result.tier) : null}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function ballMark(tier: TierId | null): string {
+  return tier ? TIERS[tier].mark : '0'
 }
 
 /* ------------------------------------------------------------------- intro */
@@ -508,71 +611,45 @@ function Intro({
 }) {
   return (
     <section className="intro">
-      <div className="hud">
-        <div className="hud-left">
-          <div className="hud-box">
-            <span>Rating</span>
-            <b>
-              0<i>PTS</i>
-            </b>
-          </div>
-        </div>
-        <div />
-        <div className="hud-right">
-          <button
-            className={`sound-btn${muted ? ' muted' : ''}`}
-            type="button"
-            onClick={onToggleSound}
-            aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
-            aria-pressed={muted}
-          >
-            <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" />
-              <path d="M16 8a5 5 0 0 1 0 8" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-        </div>
+      <div className="intro-top">
+        <SoundButton muted={muted} onToggle={onToggleSound} />
       </div>
 
-      <div className="intro-body">
-        <div className="wordmark">
+      <header className="intro-head">
+        <h1 className="sr-only">Cricllion</h1>
+        <div aria-hidden="true">
           <PluckedText
             text="CRICLLION"
-            className="wordmark"
             textClassName="wordmark-text"
             charClassName={(_, letterIndex) => (letterIndex < 4 ? 'wordmark-red' : 'wordmark-light')}
           />
         </div>
-
-        <p className="wordmark-sub">Daily Cricket Trivia</p>
         <p className="intro-tagline">
-          Seven prompts a day. The rarer your answer, the deeper it goes.
+          Seven cricket questions. The rarer your answer, the further it goes.
         </p>
+      </header>
 
-        <div className="coverage">
-          <span className="coverage-title">Coverage</span>
-          <p>All-time cricket: Tests, ODIs, T20Is, the IPL and the women&apos;s game.</p>
-          <p className="coverage-note">
-            Answers come from a fixed book. Spelling is forgiven.
-          </p>
-        </div>
-
+      <div className="intro-dock">
         {error ? <div className="banner">{error}</div> : null}
 
-        <button className="queue-btn" type="button" onClick={onStart}>
-          QUEUE UP ▲
+        <section className="panel ladder" aria-label="Points per ball">
+          <ul>
+            {LADDER.map((id, step) => (
+              <li key={id} style={{ '--tier': TIERS[id].color, '--step': step } as CSSProperties}>
+                <b>{TIERS[id].score}</b>
+                <i aria-hidden="true" />
+                <span>{TIERS[id].name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <button className="big-btn" type="button" onClick={onStart}>
+          Start batting
         </button>
 
-        <div className="intro-meta">
-          <span>{todayIST()} · resets 00:00 IST</span>
-          <span>
-            <b>7 SIXES = 3,500 PTS</b>
-          </span>
-        </div>
-
         {error ? (
-          <button className="action-btn" type="button" onClick={onRetry} style={{ marginTop: 12 }}>
+          <button className="small-btn" type="button" onClick={onRetry}>
             Reload the pitch
           </button>
         ) : null}
@@ -582,40 +659,30 @@ function Intro({
           open={howtoOpen}
           onToggle={(event) => setHowtoOpen((event.currentTarget as HTMLDetailsElement).open)}
         >
-          <summary>How to play ▾</summary>
-          <div className="rules-body">
-            <ul className="rules-list">
-              <li>
-                <strong>Seven prompts a game.</strong> Drawn from the whole book and served one
-                per ball.
-              </li>
-              <li>
-                <strong>20 seconds per ball.</strong> Type your answer before the clock runs out.
-              </li>
-              <li>
-                <strong>Rarer answers score more.</strong> From a Single (1) up to a Six (500).
-                Fail to answer and you are out for a Duck (0).
-              </li>
-              <li>
-                <strong>Spelling is forgiven.</strong> Close matches count; an ambiguous answer is
-                treated as a miss.
-              </li>
-              <li>
-                <strong>A wrong answer costs nothing.</strong> Try again until the clock runs out.
-              </li>
-              <li>
-                <strong>Max score 3,500.</strong> Answer all seven prompts as Sixes.
-              </li>
-            </ul>
-          </div>
+          <summary>How to play</summary>
+          <ul className="panel rules-list">
+            <li>
+              <strong>Seven questions, 20 seconds each.</strong> Tests, ODIs, T20Is, the IPL and
+              the women&apos;s game are all in.
+            </li>
+            <li>
+              <strong>Rarer answers score more.</strong> From a Single ({TIERS.single.score}) up to
+              a Six ({TIERS.six.score}).
+            </li>
+            <li>
+              <strong>A wrong answer costs nothing.</strong> Try again until the clock runs out.
+              Close spellings count.
+            </li>
+            <li>
+              <strong>Run out of time and you are bowled for a Duck.</strong>
+            </li>
+            <li>
+              <strong>The top score is {MAX_DAY_SCORE}.</strong> Hit seven Sixes and you get a{' '}
+              {PERFECT_BONUS}-point bonus on top.
+            </li>
+          </ul>
         </details>
       </div>
-
-      <footer className="intro-foot">
-        <span>Daily cricket dive</span>
-        <span>20 seconds a ball</span>
-        <span>One innings at a time</span>
-      </footer>
     </section>
   )
 }
@@ -627,6 +694,8 @@ function Play({
   index,
   results,
   review,
+  landed,
+  onReplay,
   remaining,
   countdown,
   input,
@@ -650,6 +719,8 @@ function Play({
   index: number
   results: ResultItem[]
   review: ReviewState | null
+  landed: boolean
+  onReplay: () => void
   remaining: number
   countdown: number
   input: string
@@ -673,12 +744,15 @@ function Play({
   const seconds = Math.max(0, Math.ceil(remaining / 1000))
   const low = remaining <= 7000 && !review && countdown === 0
   const step = Math.min(index + 1, 7)
-  const armed = !review && countdown === 0
   const meter = Math.max(0, Math.min(1, remaining / ANSWER_MS))
 
-  // One distinct entrance per ball, drawn from the run id so it stays put on re-render.
-  const reveals = useMemo(() => revealOrder(session.runId), [session.runId])
-  const revealAnim = reveals[index % reveals.length]
+  // Keep the score a secret until the ball lands.
+  const showLast = !review || landed
+  const shownResults = showLast ? results : results.slice(0, -1)
+  const shownScore = showLast ? liveScore : liveScore - (review?.score ?? 0)
+
+  const screenRef = useRef<HTMLElement | null>(null)
+  useKeyboardFit(screenRef)
 
   if (!prompt) {
     return (
@@ -686,7 +760,7 @@ function Play({
         <div className="stage">
           <div className="banner">{error ?? 'That ball went missing.'}</div>
         </div>
-        <button className="action-btn" type="button" onClick={onRestart}>
+        <button className="small-btn" type="button" onClick={onRestart}>
           Start a new innings
         </button>
       </section>
@@ -694,116 +768,66 @@ function Play({
   }
 
   return (
-    <section className="play-screen">
+    <section className="play-screen" ref={screenRef}>
       <header className="hud">
-        <div className="hud-left">
-          <button className="home-btn" type="button" onClick={onHome} aria-label="Back to home">
-            ◀ Home
-          </button>
-          <div className="hud-box">
-            <span>Rating</span>
-            <b>
-              {liveScore}
-              <i>PTS</i>
-            </b>
-          </div>
+        <div className="hud-row">
+          <HomeButton onHome={onHome} />
+          <p className="score">
+            {shownScore}
+            <span> / {MAX_DAY_SCORE}</span>
+          </p>
+          <SoundButton muted={muted} onToggle={onToggleSound} />
         </div>
-
-        <div className="hud-center">
-          <div className="pips" aria-hidden="true">
-            {Array.from({ length: 7 }).map((_, slot) => {
-              const result = results[slot]
-              return (
-                <span
-                  key={slot}
-                  className={`pip${result ? ' done' : ''}${
-                    slot === index && !review && countdown === 0 ? ' active' : ''
-                  }`}
-                  style={
-                    result
-                      ? { background: result.tier ? TIERS[result.tier].color : 'var(--tier-miss)' }
-                      : undefined
-                  }
-                />
-              )
-            })}
-          </div>
-          <span className="pips-label">Daily · {step}/7</span>
-        </div>
-
-        <div className="hud-right">
-          <div className={`hud-box hud-time${low ? ' low' : ''}`}>
-            <span>Time</span>
-            <b>
-              {countdown > 0 ? '--' : seconds}
-              <i>S</i>
-            </b>
-          </div>
-          <button
-            className={`sound-btn${muted ? ' muted' : ''}`}
-            type="button"
-            onClick={onToggleSound}
-            aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
-            aria-pressed={muted}
-          >
-            <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" />
-              <path d="M16 8a5 5 0 0 1 0 8" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-        </div>
+        <BallTracker results={shownResults} active={review ? -1 : index} />
       </header>
 
-      <div className="stage">
-        {review ? (
-          <ReviewCard review={review} anim={revealAnim} onNext={onNext} />
-        ) : countdown > 0 ? (
-          <div className="countdown">
-            <p className="countdown-label">Prompt {pad2(step)} in</p>
-            <div className="countdown-num" key={countdown}>
-              {countdown}
-            </div>
-          </div>
-        ) : (
-          <article className="prompt-card">
-            <div className="prompt-tag">Prompt {pad2(step)} / 07</div>
-            <h2 className="prompt-title">{prompt.text}</h2>
-            <div className="prompt-meta">
-              <span>All-time cricket</span>
-              <span>Fewer picks = higher</span>
-            </div>
-          </article>
-        )}
-      </div>
-
-      {confirm ? (
-        <div className="echo confirm">
-          <span>
-            “{confirm.raw}” <i aria-hidden="true">→</i> “{confirm.correction}”
-          </span>
-          <span className="echo-hint">submit again to confirm · or edit</span>
+      {review ? (
+        <ReviewCard
+          review={review}
+          landed={landed}
+          last={results.length >= 7}
+          completing={completing}
+          onNext={onNext}
+          onReplay={onReplay}
+        />
+      ) : countdown > 0 ? (
+        <div className="countdown">
+          <p>Ball {step} of 7</p>
+          <div key={countdown}>{countdown}</div>
         </div>
-      ) : null}
-      {echo ? <div className="echo">{echo}</div> : null}
-      {error ? <div className="echo error">{error}</div> : null}
+      ) : (
+        <article className="panel prompt-card">
+          <div className="prompt-top">
+            <span>Ball {step} of 7</span>
+            <b className={low ? 'low' : undefined} role="timer" aria-label={`${seconds} seconds left`}>
+              {seconds}
+            </b>
+          </div>
+          <h2 className="prompt-title">{prompt.text}</h2>
+          <div className={`clock${low ? ' low' : ''}`} aria-hidden="true">
+            <span style={{ transform: `scaleX(${meter})` }} />
+          </div>
+        </article>
+      )}
 
       {!review && countdown === 0 ? (
-        results.length >= 7 ? (
-          <div className="answer-dock">
-            <div className="answer-bar">
-              <button
-                className="lock-btn wide"
-                type="button"
-                onClick={onFinish}
-                disabled={completing}
-              >
-                {completing ? 'Filing…' : 'File the scorecard'}
-              </button>
-            </div>
+        <div className="answer-dock">
+          <div className="notes" aria-live="polite">
+            {error ? (
+              <p className="note error">{error}</p>
+            ) : confirm ? (
+              <p className="note">
+                Did you mean <b>{confirm.correction}</b>? Play it again to confirm.
+              </p>
+            ) : echo ? (
+              <p className="note">{echo}</p>
+            ) : null}
           </div>
-        ) : (
-          <div className="answer-dock">
+          {results.length >= 7 ? (
+            <button className="big-btn" type="button" onClick={onFinish} disabled={completing}>
+              {completing ? 'Adding up' : 'See scorecard'}
+            </button>
+          ) : (
             <form
               className="answer-bar"
               onSubmit={(event) => {
@@ -811,139 +835,99 @@ function Play({
                 onSubmit()
               }}
             >
-              <div className="answer-field">
-                <input
-                  ref={inputRef}
-                  className="answer-input"
-                  value={input}
-                  onChange={(event) => onInput(event.target.value)}
-                  placeholder="type an answer…"
-                  aria-label="Your answer"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  maxLength={120}
-                />
-                {armed ? (
-                  <span
-                    className={`answer-meter${low ? ' low' : ''}`}
-                    style={{ transform: `scaleX(${meter})` }}
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </div>
-              <button className="lock-btn" type="submit" disabled={sending}>
-                {sending ? 'Locking…' : 'Lock in'}
+              <input
+                ref={inputRef}
+                className="answer-input"
+                value={input}
+                onChange={(event) => onInput(event.target.value)}
+                placeholder="Think rare"
+                aria-label="Your answer"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={120}
+                enterKeyHint="go"
+              />
+              <button className="big-btn" type="submit" disabled={sending}>
+                Play<span className="roomy">&nbsp;the shot</span>
               </button>
             </form>
-          </div>
-        )
+          )}
+        </div>
       ) : null}
     </section>
   )
 }
 
-/** The cricket-flavoured entrances a scored ball can play. */
-const REVEAL_ANIMS = [
-  'ball',
-  'drive',
-  'umpire',
-  'sweep',
-  'yorker',
-  'loft',
-  'stumping',
-  'bouncer',
-  'reverse-swing',
-  'googly',
-  'carrom',
-  'pull',
-  'hook',
-  'slog-sweep',
-  'cut-shot',
-  'run-out',
-  'hat-trick',
-  'scoreboard',
-] as const
-
 /**
- * Shuffle the entrances with the run id as the seed, so one innings draws a
- * different entrance each ball (seven balls, no repeats) and a reload of the
- * same run keeps the same order.
+ * Phone keyboards cover the bottom of the page without resizing it, so shrink
+ * the play screen to the part that is still visible.
  */
-function revealOrder(seed: string): string[] {
-  let h = 2166136261
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  const rand = () => {
-    h += 0x6d2b79f5
-    let t = h
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-  const pool: string[] = [...REVEAL_ANIMS]
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[pool[i], pool[j]] = [pool[j], pool[i]]
-  }
-  return pool
+function useKeyboardFit(ref: React.RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const fit = () => {
+      const screen = ref.current
+      if (!screen || viewport.scale > 1.01) return
+      screen.style.height = `${viewport.height}px`
+      screen.style.top = `${viewport.offsetTop}px`
+      screen.classList.toggle('compact', viewport.height < 620)
+    }
+    fit()
+    viewport.addEventListener('resize', fit)
+    viewport.addEventListener('scroll', fit)
+    return () => {
+      viewport.removeEventListener('resize', fit)
+      viewport.removeEventListener('scroll', fit)
+    }
+  }, [ref])
 }
 
 function ReviewCard({
   review,
-  anim,
+  landed,
+  last,
+  completing,
   onNext,
+  onReplay,
 }: {
   review: ReviewState
-  anim: string
+  landed: boolean
+  last: boolean
+  completing: boolean
   onNext: () => void
+  onReplay: () => void
 }) {
-  const tier = review.tier ? TIERS[review.tier] : null
-  const color = tier ? tier.color : 'var(--tier-miss)'
-  const timedOut = review.raw.trim().length === 0
-  const showRaw =
-    tier &&
-    review.raw.trim().length > 0 &&
-    review.raw.trim().toLowerCase() !== review.displayAnswer.toLowerCase()
-  const autocorrected = review.autocorrected && tier && review.matchType !== 'exact'
-
-  const title = timedOut ? 'Duck' : tier ? tier.name : 'Not in the book'
-  const subtitle = timedOut ? 'No answer' : tier ? review.displayAnswer : review.raw.trim() || '—'
-  const note = timedOut
-    ? 'Out for a duck — the clock ran out'
-    : tier
-      ? tier.blurb
-      : 'No match in the book'
+  const tier = TIERS[review.tier ?? 'duck']
+  const said = review.raw.trim()
+  const corrected = said.length > 0 && said.toLowerCase() !== review.displayAnswer.toLowerCase()
 
   return (
-    <div
-      className="review-overlay"
-      style={{ '--tier': color } as CSSProperties}
-      role="status"
-      aria-live="polite"
-    >
-      <div
-        className="review-card"
-        data-reveal={timedOut || !tier ? 'bowled' : anim}
-      >
-        <h2 className={`rank${timedOut || !tier ? ' soft' : ''}`}>{title}</h2>
-        <div className="review-answer">{subtitle}</div>
-        <div className="review-points">
-          +{review.score} <i>PTS</i>
-        </div>
-        <div className="review-note">{note}</div>
-        {autocorrected ? (
-          <div className="review-hint">Autocorrected to “{review.displayAnswer}”</div>
-        ) : showRaw ? (
-          <div className="review-hint">you said “{review.raw.trim()}”</div>
+    <div className="review" data-tier={tier.id} style={{ '--tier': tier.color } as CSSProperties}>
+      <div role="status">
+        {landed ? <h2 className="call">{tier.name}</h2> : null}
+      </div>
+      <div className="review-dock">
+        {landed ? (
+          <div className="panel verdict">
+            <div>
+              <h3>{review.tier ? review.displayAnswer : 'Bowled!'}</h3>
+              <p>{review.tier ? (review.quip ?? tier.blurb) : 'The clock ran out before you answered.'}</p>
+              {review.tier && corrected ? <p>You said “{said}”.</p> : null}
+            </div>
+            <b>{review.score > 0 ? `+${review.score}` : 0}</b>
+          </div>
         ) : null}
-        {review.quip ? <div className="review-quip">{review.quip}</div> : null}
-        <button className="next-btn" type="button" onClick={onNext}>
-          Next ▲
-        </button>
+        <div className="review-actions">
+          <button className="big-btn" type="button" onClick={onNext} disabled={completing}>
+            {last ? 'Scorecard' : 'Next ball'}
+          </button>
+          <button className="small-btn" type="button" onClick={onReplay} disabled={completing}>
+            Replay
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -960,6 +944,9 @@ function ResultView({
   error,
   onShare,
   onPlayAgain,
+  onHome,
+  muted,
+  onToggleSound,
   onToggleSheet,
 }: {
   summary: Summary
@@ -970,9 +957,11 @@ function ResultView({
   error: string | null
   onShare: () => void
   onPlayAgain: () => void
+  onHome: () => void
+  muted: boolean
+  onToggleSound: () => void
   onToggleSheet: () => void
 }) {
-  const bandTier = TIERS[summary.band.tier]
   const promptById = new Map(
     (session?.prompts ?? []).map((prompt, slot) => [`p${slot + 1}`, prompt.text]),
   )
@@ -980,58 +969,51 @@ function ResultView({
   return (
     <section className="result">
       <header className="result-head">
-        <p className="result-kicker">Daily climb · {summary.date}</p>
-        <div className="result-score">
-          {summary.score}
-          <span>PTS</span>
+        <div className="hud-row">
+          <HomeButton onHome={onHome} />
+          <SoundButton muted={muted} onToggle={onToggleSound} />
         </div>
-        <p className="result-avg" style={{ '--tier': bandTier.color } as CSSProperties}>
-          Average answer: <b>{bandTier.name}</b> · {summary.band.verdict}
+        <h1>{summary.score}</h1>
+        <p className="result-of">out of {MAX_DAY_SCORE}</p>
+        <p className="result-verdict">
+          {summary.bonus > 0
+            ? `Perfect innings. ${summary.bonus} bonus points.`
+            : summary.band.verdict}
         </p>
       </header>
 
-      <section className="result-panel" aria-label="Score by ball">
-        <div className="result-panel-head">
-          <span>Score by ball</span>
-          <span>{summary.score.toLocaleString()} / 3,500</span>
-        </div>
-        <ScoreComparisonChart results={summary.results} />
-      </section>
+      <WagonWheel results={summary.results} />
 
       <ol className="result-list" aria-label="Innings breakdown">
-        {summary.results.map((result, slot) => {
-          const tier = result.tier ? TIERS[result.tier] : null
-          return (
-            <li
-              className="result-row"
-              key={result.promptId}
-              style={{ '--tier': tier?.color ?? 'var(--tier-miss)' } as CSSProperties}
-            >
-              <span className="row-num">{pad2(slot + 1)}</span>
-              <span>
-                <span className="row-a">{result.miss ? 'No answer' : result.answer}</span>
-                <span className="row-q">{promptById.get(result.promptId)}</span>
-                <span className="row-tier">{tier?.name ?? 'Miss'}</span>
-              </span>
-              <span className="row-pts">+{result.score}</span>
-            </li>
-          )
-        })}
+        {summary.results.map((result) => (
+          <li
+            key={result.promptId}
+            style={{ '--tier': TIERS[result.tier ?? 'duck'].color } as CSSProperties}
+          >
+            <span className="row-mark">
+              <span className="sr-only">{TIERS[result.tier ?? 'duck'].name}</span>
+              <span aria-hidden="true">{ballMark(result.tier)}</span>
+            </span>
+            <span className="row-text">
+              <strong>{result.miss ? 'Out of time' : result.answer}</strong>
+              <span>{promptById.get(result.promptId)}</span>
+            </span>
+            <b>{result.score}</b>
+          </li>
+        ))}
       </ol>
-
-      <InningsScene results={summary.results} />
 
       {error ? <div className="banner">{error}</div> : null}
 
       <div className="result-actions">
-        <button className="action-btn primary" type="button" onClick={onPlayAgain}>
-          Play again ▲
-        </button>
-        <button className="action-btn" type="button" onClick={onShare}>
+        <button className="big-btn" type="button" onClick={onShare}>
           {copied ? 'Copied' : 'Share scorecard'}
         </button>
-        <button className="action-btn" type="button" onClick={onToggleSheet}>
-          {sheetOpen ? 'Hide answers' : 'Answer sheet'}
+        <button className="small-btn" type="button" onClick={onPlayAgain}>
+          Play again
+        </button>
+        <button className="small-btn" type="button" onClick={onToggleSheet} aria-expanded={sheetOpen}>
+          {sheetOpen ? 'Hide answers' : 'See all answers'}
         </button>
       </div>
 
