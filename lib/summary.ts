@@ -1,6 +1,6 @@
 import { getSubmissions } from './db'
 import type { RunRow } from './db'
-import { bandFor } from './tiers'
+import { bandFor, perfectBonus } from './tiers'
 import type { Band, TierId } from './tiers'
 
 export type ResultItem = {
@@ -19,6 +19,8 @@ export type RunSummary = {
   runId: string
   date: string
   score: number
+  /** Points added for seven Sixes, otherwise 0. */
+  bonus: number
   results: ResultItem[]
   band: Band
   completedAt: number | null
@@ -37,11 +39,14 @@ export async function summariseRun(run: RunRow): Promise<RunSummary> {
     matchType: submission.matchType ?? null,
     autocorrected: submission.matchType === 'fuzzy' || submission.matchType === 'alias',
   }))
-  const score = results.reduce((total, result) => total + result.score, 0)
+  const runs = results.reduce((total, result) => total + result.score, 0)
+  const bonus = perfectBonus(runs)
+  const score = runs + bonus
   return {
     runId: run.runId,
     date: run.date,
     score,
+    bonus,
     results,
     band: bandFor(score),
     completedAt: run.completedAt,

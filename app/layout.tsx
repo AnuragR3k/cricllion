@@ -1,14 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
-import { JetBrains_Mono, Press_Start_2P } from 'next/font/google'
+import { JetBrains_Mono } from 'next/font/google'
 import './globals.css'
-
-const pixel = Press_Start_2P({
-  subsets: ['latin'],
-  weight: '400',
-  variable: '--font-pixel-src',
-  display: 'swap',
-})
 
 const mono = JetBrains_Mono({
   subsets: ['latin'],
@@ -24,20 +17,20 @@ const upheaval = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Cricllion: the daily cricket dive',
+  title: 'Cricllion: cricket trivia where rare answers score',
   description:
-    'Seven cricket questions a day. Twenty seconds each. The rarer your answer, the deeper it goes.',
+    'Seven cricket questions, twenty seconds each. The rarer your answer, the further it goes.',
 }
 
 export const viewport: Viewport = {
-  themeColor: '#05070f',
+  themeColor: '#0b1020',
   width: 'device-width',
   initialScale: 1,
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${pixel.variable} ${mono.variable} ${upheaval.variable}`}>
+    <html lang="en" className={`${mono.variable} ${upheaval.variable}`}>
       <body>{children}</body>
     </html>
   )

@@ -1,3 +1,5 @@
+import { getRun } from '../lib/db'
+import { perfectBonus } from '../lib/tiers'
 import { readReceipt, makeReceipt } from '@/lib/receipts'
 import { POST as sessionPost } from '@/app/api/session/route'
 import { POST as submitPost } from '@/app/api/submit/route'
@@ -146,7 +148,9 @@ async function main(): Promise<void> {
   }))
   check('complete 200', completeRes.status === 200, `got ${completeRes.status}`)
   const completeBody = (await json(completeRes)) as { score?: number; results?: unknown[]; band?: unknown }
-  check('score equals sum', typeof completeBody.score === 'number' && completeBody.score === expectedScore, `got ${completeBody.score} expected ${expectedScore}`)
+  check('score equals sum', typeof completeBody.score === 'number' && completeBody.score === expectedScore + perfectBonus(expectedScore), `got ${completeBody.score} expected ${expectedScore} + bonus`)
+  check('seven Sixes make 500', expectedScore !== 490 || completeBody.score === 500, `got ${completeBody.score}`)
+  check('stored score matches', (await getRun(runId))?.score === completeBody.score)
   check('7 results', Array.isArray(completeBody.results) && completeBody.results.length === 7)
   check('band present', typeof completeBody.band === 'object' && completeBody.band !== null)
 

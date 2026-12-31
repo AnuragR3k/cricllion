@@ -24,6 +24,7 @@ export type Summary = {
   runId: string
   date: string
   score: number
+  bonus: number
   results: ResultItem[]
   band: Band
   completedAt: number | null

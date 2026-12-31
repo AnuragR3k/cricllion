@@ -32,7 +32,7 @@ export const TIERS: Record<TierId, Tier> = {
   legbye: {
     id: 'legbye',
     name: 'Leg Bye',
-    score: 10,
+    score: 3,
     mark: 'L',
     blurb: 'A run nobody meant to score.',
     depth: 0.18,
@@ -41,7 +41,7 @@ export const TIERS: Record<TierId, Tier> = {
   slog: {
     id: 'slog',
     name: 'Slog',
-    score: 50,
+    score: 8,
     mark: 'S',
     blurb: 'A clever pick that everyone swings at.',
     depth: 0.36,
@@ -50,7 +50,7 @@ export const TIERS: Record<TierId, Tier> = {
   two: {
     id: 'two',
     name: 'Two',
-    score: 100,
+    score: 15,
     mark: '2',
     blurb: 'Solid, and it keeps the innings moving.',
     depth: 0.6,
@@ -59,7 +59,7 @@ export const TIERS: Record<TierId, Tier> = {
   four: {
     id: 'four',
     name: 'Four',
-    score: 200,
+    score: 30,
     mark: '4',
     blurb: 'Uncommon, and threaded through the infield.',
     depth: 0.8,
@@ -68,7 +68,7 @@ export const TIERS: Record<TierId, Tier> = {
   six: {
     id: 'six',
     name: 'Six',
-    score: 500,
+    score: 70,
     mark: '6',
     blurb: 'The rare gem, one in a million.',
     depth: 0.97,
@@ -82,7 +82,13 @@ export const TIERS_BY_DEPTH = [...TIER_IDS]
   .sort((a, b) => b.score - a.score)
 
 export const ROUNDS_PER_DAY = 7
-export const MAX_DAY_SCORE = 3500
+/** Seven Sixes make 490; a perfect innings is topped up to a round 500. */
+export const PERFECT_SCORE = 490
+export const PERFECT_BONUS = 10
+export const MAX_DAY_SCORE = PERFECT_SCORE + PERFECT_BONUS
+export function perfectBonus(score: number): number {
+  return score === PERFECT_SCORE ? PERFECT_BONUS : 0
+}
 export const ANSWER_MS = 20_000
 export const MISS_MARK = '×'
 
@@ -94,10 +100,10 @@ export type Band = {
 }
 
 export const SCORE_BANDS: Band[] = [
-  { min: 0, tier: 'duck', range: '0–700', verdict: 'Back in the pavilion.' },
-  { min: 701, tier: 'slog', range: '701–1400', verdict: 'Finding the range.' },
-  { min: 1401, tier: 'four', range: '1401–2100', verdict: 'Threaded the infield. Nice.' },
-  { min: 2101, tier: 'six', range: '2101–3500', verdict: 'Into the stands. Absurd.' },
+  { min: 0, tier: 'duck', range: '0–100', verdict: 'Back in the pavilion.' },
+  { min: 101, tier: 'slog', range: '101–200', verdict: 'Finding the range.' },
+  { min: 201, tier: 'four', range: '201–300', verdict: 'Threaded the infield. Nice.' },
+  { min: 301, tier: 'six', range: '301–500', verdict: 'Into the stands. Absurd.' },
 ]
 
 export function bandFor(score: number): Band {

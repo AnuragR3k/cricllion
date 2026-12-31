@@ -18,11 +18,11 @@ function audio(): AudioContext | null {
   return ctx
 }
 
-function blip(from: number, to: number, duration: number, type: OscillatorType, volume: number): void {
+function blip(from: number, to: number, duration: number, type: OscillatorType, volume: number, delay = 0): void {
   if (muted) return
   const ac = audio()
   if (!ac) return
-  const t = ac.currentTime
+  const t = ac.currentTime + delay
   const osc = ac.createOscillator()
   const gain = ac.createGain()
   osc.type = type
@@ -46,10 +46,40 @@ export function playConfirm(): void {
   blip(620, 760, 0.09, 'sine', 0.03)
 }
 
-/** Accepted answer: brighter as the tier gets rarer. */
-export function playCorrect(tier: string | null): void {
-  const base = tier === 'six' ? 700 : tier === 'four' ? 610 : 520
-  blip(base, base * 1.4, 0.16, 'triangle', 0.05)
+/** Bat on ball, pad on ball, or ball on stumps. */
+export function playStrike(tier: string): void {
+  if (tier === 'duck') {
+    blip(900, 120, 0.09, 'square', 0.05)
+    blip(700, 200, 0.12, 'triangle', 0.06, 0.05)
+  } else if (tier === 'legbye') {
+    blip(170, 60, 0.12, 'triangle', 0.08)
+  } else {
+    blip(1500, 160, 0.06, 'square', 0.05)
+    // A big hit whistles away before it lands.
+    if (tier === 'six') blip(260, 1500, 1.4, 'sine', 0.025, 0.4)
+    if (tier === 'four') blip(700, 240, 1.1, 'sine', 0.02, 0.3)
+  }
+}
+
+/** The moment a ball lands, timed to the picture. */
+export function playResult(tier: string): void {
+  if (tier === 'six') {
+    blip(90, 40, 0.4, 'sawtooth', 0.05)
+    notes([523, 659, 784, 1047, 1319], 0.09, 'square', 0.035)
+  } else if (tier === 'four') {
+    notes([523, 659, 784], 0.1, 'square', 0.035)
+  } else if (tier === 'duck') {
+    // two quacks and a sigh
+    blip(420, 260, 0.13, 'sawtooth', 0.045)
+    blip(400, 240, 0.15, 'sawtooth', 0.045, 0.2)
+    blip(240, 110, 0.5, 'triangle', 0.05, 0.45)
+  } else {
+    blip(520, 728, 0.16, 'triangle', 0.05)
+  }
+}
+
+function notes(pitches: number[], gap: number, type: OscillatorType, volume: number): void {
+  pitches.forEach((pitch, i) => blip(pitch, pitch, gap * 1.6, type, volume, i * gap))
 }
 
 export function setMuted(value: boolean): void {
